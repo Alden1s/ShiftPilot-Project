@@ -1,55 +1,1763 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#102b46">
-<title>ShiftPilot AI</title>
-<style>
-:root{--navy:#102b46;--blue:#1769aa;--pale:#eef5fb;--line:#d6e0e9;--green:#16794b;--red:#b42318}*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#172b3a;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}header{background:var(--navy);color:white;padding:22px 16px}header h1{margin:0;font-size:1.55rem}header p{margin:5px 0 0;color:#d8e6f3}.wrap{max-width:980px;margin:auto;padding:16px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;box-shadow:0 3px 12px #16324b0a}h2{font-size:1.15rem;margin:0 0 12px;color:var(--navy)}label{display:block;font-weight:650;margin:10px 0 5px}input,select,button,textarea{font:inherit}input[type=text],input[type=time],input[type=number],select,textarea{width:100%;padding:11px;border:1px solid #bac9d6;border-radius:9px;background:white;color:#172b3a}input[type=file]{width:100%;padding:12px;background:var(--pale);border:1px dashed #8ca8bf;border-radius:10px}button{border:0;border-radius:10px;padding:11px 15px;background:var(--blue);color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8eef4;color:#16324b}.danger{background:#b42318}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}.small{font-size:.88rem;color:#526777}.status{padding:10px;border-radius:9px;background:var(--pale);margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}.status.error{background:#fff0ef;color:#8f1d16}.status.success{background:#eaf8f0;color:#12643d}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:middle}th{background:#f0f5f9;font-size:.9rem}td input{min-width:100px}.pill{display:inline-block;background:#e8eef4;border-radius:30px;padding:3px 9px;font-size:.8rem}.hidden{display:none!important}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.progress{height:8px;background:#e1eaf1;border-radius:8px;overflow:hidden;margin-top:12px}.progress>div{height:100%;width:0;background:#2c8a60;transition:width .2s}details summary{font-weight:700;cursor:pointer}.footer{text-align:center;color:#687b8a;font-size:.8rem;padding:10px}@media(min-width:700px){.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}}
-</style>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172554">
+
+  <title>ShiftPilot AI</title>
+
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-dark: #1e3a8a;
+      --background: #f1f5f9;
+      --surface: #ffffff;
+      --text: #172033;
+      --muted: #64748b;
+      --border: #dbe3ee;
+      --success: #15803d;
+      --warning: #b45309;
+      --danger: #b91c1c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background: var(--background);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--primary-dark);
+      color: white;
+      padding: 22px 16px;
+    }
+
+    header h1 {
+      margin: 0 0 5px;
+      font-size: 26px;
+    }
+
+    header p {
+      margin: 0;
+      color: #dbeafe;
+      font-size: 14px;
+    }
+
+    main {
+      max-width: 1050px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, .04);
+    }
+
+    h2 {
+      font-size: 19px;
+      margin: 0 0 14px;
+    }
+
+    h3 {
+      font-size: 16px;
+      margin: 16px 0 10px;
+    }
+
+    p {
+      overflow-wrap: anywhere;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    input,
+    select,
+    button {
+      font: inherit;
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-width: 0;
+      padding: 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: white;
+      color: var(--text);
+    }
+
+    input[type="checkbox"] {
+      width: auto;
+    }
+
+    input[type="file"] {
+      padding: 10px;
+      background: #f8fafc;
+    }
+
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 12px 15px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 44px;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .danger {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .success {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .actions button {
+      flex: 1 1 150px;
+    }
+
+    .status {
+      padding: 12px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1e40af;
+      font-size: 14px;
+      margin-top: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .status.error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .status.warning {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .staff-list,
+    .preview-list,
+    .planning-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .staff-item,
+    .preview-item,
+    .planning-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: white;
+    }
+
+    .staff-top,
+    .planning-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .staff-name {
+      font-weight: 700;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .badge.green {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge.orange {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .badge.red {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .preview-item {
+      display: grid;
+      gap: 10px;
+    }
+
+    .preview-fields {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .preview-select {
+      grid-column: 1 / -1;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .planning-item {
+      border-left: 4px solid var(--primary);
+    }
+
+    .planning-times {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .time-box {
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .time-box strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 14px;
+      padding: 12px 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .footer-note {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      padding: 12px 0 24px;
+    }
+
+    @media (max-width: 600px) {
+      main {
+        padding: 10px;
+      }
+
+      .card {
+        padding: 14px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .preview-fields {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .preview-fields .name-field {
+        grid-column: 1 / -1;
+      }
+
+      .planning-times {
+        grid-template-columns: 1fr;
+      }
+
+      header h1 {
+        font-size: 23px;
+      }
+    }
+  </style>
 </head>
+
 <body>
-<header><div class="wrap"><h1>ShiftPilot AI</h1><p>Import des horaires · Prévisualisation · Préparation du planning</p></div></header>
-<main class="wrap">
-<section class="card"><h2>1. Importer les horaires</h2><p class="small">Ajoute une ou plusieurs photos (JPG, PNG, WebP) ou des fichiers PDF. Les horaires détectés doivent être vérifiés avant import.</p>
-<label for="ocrFiles">Photos ou documents PDF</label><input id="ocrFiles" type="file" accept="image/jpeg,image/png,image/webp,image/*,application/pdf,.pdf" multiple>
-<div class="actions"><button id="analyzeBtn">Analyser les fichiers</button><button id="clearFilesBtn" class="secondary" type="button">Effacer la sélection</button></div><div class="progress"><div id="progressBar"></div></div><div id="ocrStatus" class="status" role="status">Aucun fichier analysé.</div><div id="diagnostic" class="hidden"></div></section>
-<section class="card"><h2>2. Vérifier les horaires détectés</h2><p class="small">Tu peux corriger les noms et les heures avant d'ajouter les collaborateurs. Une ligne doit contenir un nom et deux horaires, par exemple : « Dupont 09:00 17:00 ».</p><div id="previewEmpty" class="small">Aucune ligne détectée pour le moment.</div><div id="previewWrap" class="table-wrap hidden"><table><thead><tr><th>Importer</th><th>Collaborateur</th><th>Début</th><th>Fin</th><th>Source</th><th></th></tr></thead><tbody id="previewBody"></tbody></table></div><div class="actions"><button id="importBtn" disabled>Importer les lignes cochées</button><button id="clearPreviewBtn" class="secondary">Effacer les résultats</button></div></section>
-<section class="card"><h2>3. Ajouter un collaborateur manuellement</h2><div class="row"><div><label for="staffName">Nom / prénom</label><input id="staffName" type="text" placeholder="Ex. Camille Martin"></div><div><label for="staffStart">Heure de début</label><input id="staffStart" type="time" value="09:00"></div><div><label for="staffEnd">Heure de fin</label><input id="staffEnd" type="time" value="17:00"></div></div><div class="actions"><button id="addStaffBtn">Ajouter le collaborateur</button></div></section>
-<section class="card"><h2>4. Collaborateurs importés</h2><div id="staffEmpty" class="small">Aucun collaborateur ajouté.</div><div id="staffWrap" class="table-wrap hidden"><table><thead><tr><th>Collaborateur</th><th>Début</th><th>Fin</th><th>Durée</th><th></th></tr></thead><tbody id="staffBody"></tbody></table></div><div class="actions"><button id="exportBtn" class="secondary">Exporter en CSV</button><button id="clearStaffBtn" class="danger">Tout supprimer</button></div></section>
-<section class="card"><h2>5. Proposition de pauses</h2><p class="small">Proposition indicative : les pauses déjeuner sont placées entre 12 h et 15 h lorsque le service le permet. Les pauses de 20 minutes sont réparties dans la plage de travail. Vérifie toujours le résultat selon les règles applicables dans ton établissement.</p><div class="actions"><button id="planBtn">Générer une proposition</button></div><div id="planOutput"></div></section>
-<div class="footer">ShiftPilot AI · Les données restent dans cette page pendant son utilisation.</div>
+
+<header>
+  <h1>ShiftPilot AI</h1>
+  <p>Organisation des équipes et planification des pauses</p>
+</header>
+
+<main>
+
+  <section class="card">
+    <h2>1. Ajouter un collaborateur</h2>
+
+    <p class="muted">
+      Renseigne les horaires de travail et précise si le déjeuner
+      d'une heure est obligatoire.
+    </p>
+
+    <form id="staffForm">
+
+      <div class="grid">
+
+        <div>
+          <label for="staffName">Nom du collaborateur</label>
+          <input
+            id="staffName"
+            type="text"
+            placeholder="Ex. Marie Dupont"
+            required
+          >
+        </div>
+
+        <div>
+          <label for="lunchType">Déjeuner</label>
+          <select id="lunchType">
+            <option value="required">Déjeuner obligatoire (1 h)</option>
+            <option value="none">Aucun déjeuner à planifier</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="staffStart">Début du service</label>
+          <input id="staffStart" type="time" value="09:00" required>
+        </div>
+
+        <div>
+          <label for="staffEnd">Fin du service</label>
+          <input id="staffEnd" type="time" value="18:00" required>
+        </div>
+
+      </div>
+
+      <div class="actions">
+        <button class="primary" type="submit">
+          Ajouter le collaborateur
+        </button>
+      </div>
+
+    </form>
+
+    <div id="staffStatus" class="status hidden"></div>
+  </section>
+
+
+  <section class="card">
+    <h2>2. Importer une photo du planning</h2>
+
+    <p class="muted">
+      Sélectionne une ou plusieurs photos JPG, PNG ou WebP.
+      Le moteur OCR tentera d'extraire les noms et les horaires.
+      Vérifie les informations détectées avant de les ajouter.
+    </p>
+
+    <label for="ocrFiles">Photos du tableau</label>
+
+    <input
+      id="ocrFiles"
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      multiple
+    >
+
+    <div class="actions">
+      <button id="analyzeBtn" class="primary" type="button">
+        Analyser les photos
+      </button>
+    </div>
+
+    <div id="ocrStatus" class="status hidden"></div>
+
+    <div id="ocrPreviewSection" class="hidden">
+
+      <h3>Vérifier les lignes détectées</h3>
+
+      <p class="muted">
+        Corrige les noms ou les horaires si nécessaire.
+        Décoche les lignes qui ne correspondent pas à un collaborateur.
+      </p>
+
+      <div id="ocrPreview" class="preview-list"></div>
+
+      <div class="actions">
+        <button id="selectAllBtn" class="secondary" type="button">
+          Tout sélectionner
+        </button>
+
+        <button id="importSelectedBtn" class="primary" type="button">
+          Importer les lignes sélectionnées
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+
+  <section class="card">
+    <div class="staff-top">
+      <h2>3. Collaborateurs enregistrés</h2>
+      <span id="staffCount" class="badge">0 / 14</span>
+    </div>
+
+    <div id="staffList" class="staff-list">
+      <p class="empty">Aucun collaborateur enregistré.</p>
+    </div>
+
+    <div class="actions">
+      <button id="clearStaffBtn" class="danger" type="button">
+        Effacer tous les collaborateurs
+      </button>
+    </div>
+  </section>
+
+
+  <section class="card">
+    <h2>4. Générer le planning des pauses</h2>
+
+    <p class="muted">
+      Les déjeuners peuvent se chevaucher.
+      Les pauses Break de 20 minutes ne doivent pas se chevaucher
+      entre collaborateurs.
+    </p>
+
+    <div class="actions">
+      <button id="generateBtn" class="primary" type="button">
+        Générer le planning
+      </button>
+    </div>
+
+    <div id="planningStatus" class="status hidden"></div>
+
+    <div id="planningSection" class="hidden">
+      <h3>Planning proposé</h3>
+      <div id="planningList" class="planning-list"></div>
+
+      <div class="actions">
+        <button id="exportBtn" class="secondary" type="button">
+          Exporter le planning en CSV
+        </button>
+      </div>
+    </div>
+
+  </section>
+
+  <p class="footer-note">
+    ShiftPilot AI — Vérifie toujours le planning proposé avant de l'utiliser.
+  </p>
+
 </main>
+
+
+<!-- Moteur OCR chargé depuis un CDN public -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
 <script>
-'use strict';
-if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const $=id=>document.getElementById(id);let workerPromise=null;let previewRows=[];let staff=[];
-function setStatus(message,type=''){const el=$('ocrStatus');el.textContent=message;el.className='status'+(type?' '+type:'')}
-function normalizeOCR(s){return String(s||'').replace(/[–—−]/g,'-').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim()}
-function findTimes(line){const text=normalizeOCR(line).replace(/[Il|]/g,'1').replace(/[oO]/g,'0');const re=/(?:^|\D)([01]?\d|2[0-3])\s*(?::|h|H|\.|;|,|\s)\s*([0-5]\d)(?!\d)/g;const found=[];let m;while((m=re.exec(text))!==null){const h=Number(m[1]),min=Number(m[2]);if(h<=23&&min<=59){const v=h*60+min;if(!found.includes(v))found.push(v)}}return found}
-function fmt(min){if(min==null)return '';return String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')}
-function guessName(line){let s=normalizeOCR(line);s=s.replace(/(?:[01]?\d|2[0-3])\s*(?::|h|H|\.|;|,|\s)\s*[0-5]\d/g,' ');s=s.replace(/\b(?:pause|repos|matin|soir|journée|journee|service|total|heures?)\b/gi,' ');return s.replace(/[|_]+/g,' ').replace(/\s+/g,' ').replace(/^[\s:;,-]+|[\s:;,-]+$/g,'').trim()}
-function parseText(text,source){const out=[];for(const raw of String(text||'').split(/\r?\n/)){const line=normalizeOCR(raw);if(!line)continue;const times=findTimes(line);if(times.length<2)continue;const start=times[0],end=times[1];if(end<=start)continue;const name=guessName(line);if(!name||name.length<2)continue;out.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),selected:true,name,start:fmt(start),end:fmt(end),source})}return out}
-async function getOCRWorker(){if(!window.Tesseract)throw new Error('Le moteur OCR n’a pas pu être chargé. Vérifie la connexion Internet.');if(!workerPromise)workerPromise=Tesseract.createWorker('fra');try{return await workerPromise}catch(e){workerPromise=null;throw e}}
-async function recognizeCanvas(canvas,worker){const result=await worker.recognize(canvas);return result?.data?.text||''}
-async function analyzeImage(file,worker,onPage){let texts=[];const isPdf=file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf');if(isPdf){if(!window.pdfjsLib)throw new Error('Le lecteur PDF n’a pas pu être chargé. Recharge la page avec une connexion Internet.');const data=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data}).promise;for(let p=1;p<=pdf.numPages;p++){onPage&&onPage(p,pdf.numPages);const page=await pdf.getPage(p);let text='';try{const content=await page.getTextContent();text=content.items.map(x=>x.str||'').join(' ')}catch(e){}if(text.replace(/\s/g,'').length<12){const viewport=page.getViewport({scale:2.2});const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);const ctx=canvas.getContext('2d',{willReadFrequently:true});await page.render({canvasContext:ctx,viewport}).promise;text=await recognizeCanvas(canvas,worker);canvas.width=canvas.height=1}texts.push('--- Page '+p+' ---\n'+text)}}else{const img=await createImageBitmap(file);const canvas=document.createElement('canvas');const scale=Math.min(3,Math.max(1.5,2200/Math.max(img.width,img.height)));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);texts.push(await recognizeCanvas(canvas,worker));canvas.width=canvas.height=1;img.close()}const rawText=texts.join('\n');return{file:file.name,rawText,rows:parseText(rawText,file.name)}}
-function renderPreview(){const body=$('previewBody');body.innerHTML='';previewRows.forEach((r,i)=>{const tr=document.createElement('tr');tr.innerHTML=`<td><input type="checkbox" aria-label="Importer cette ligne" ${r.selected?'checked':''}></td><td><input type="text" aria-label="Nom" value=""></td><td><input type="time" aria-label="Début" value=""></td><td><input type="time" aria-label="Fin" value=""></td><td><span class="pill"></span></td><td><button class="danger" type="button">×</button></td>`;const inputs=tr.querySelectorAll('input');inputs[0].checked=r.selected;inputs[1].value=r.name;inputs[2].value=r.start;inputs[3].value=r.end;tr.querySelector('.pill').textContent=r.source;inputs[0].addEventListener('change',()=>r.selected=inputs[0].checked);inputs[1].addEventListener('change',()=>r.name=inputs[1].value);inputs[2].addEventListener('change',()=>r.start=inputs[2].value);inputs[3].addEventListener('change',()=>r.end=inputs[3].value);tr.querySelector('button').addEventListener('click',()=>{previewRows.splice(i,1);renderPreview()});body.appendChild(tr)});$('previewEmpty').classList.toggle('hidden',previewRows.length>0);$('previewWrap').classList.toggle('hidden',previewRows.length===0);$('importBtn').disabled=!previewRows.some(r=>r.selected)}
-function minutes(t){if(!t||!t.includes(':'))return NaN;const [h,m]=t.split(':').map(Number);return h*60+m}
-function duration(a,b){let d=minutes(b)-minutes(a);if(d<0)d+=1440;return d}
-function renderStaff(){const body=$('staffBody');body.innerHTML='';staff.forEach((s,i)=>{const d=duration(s.start,s.end);const tr=document.createElement('tr');tr.innerHTML=`<td></td><td></td><td></td><td></td><td><button type="button" class="danger">Supprimer</button></td>`;tr.children[0].textContent=s.name;tr.children[1].textContent=s.start;tr.children[2].textContent=s.end;tr.children[3].textContent=Math.floor(d/60)+' h '+String(d%60).padStart(2,'0');tr.querySelector('button').addEventListener('click',()=>{staff.splice(i,1);renderStaff()});body.appendChild(tr)});$('staffEmpty').classList.toggle('hidden',staff.length>0);$('staffWrap').classList.toggle('hidden',staff.length===0)}
-$('clearFilesBtn').addEventListener('click',()=>{$('ocrFiles').value='';setStatus('Sélection effacée.');$('progressBar').style.width='0%' });
-$('analyzeBtn').addEventListener('click',async()=>{const files=Array.from($('ocrFiles').files||[]);if(!files.length){setStatus('Choisis d’abord une photo ou un fichier PDF.','error');return}const allowed=files.filter(f=>f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf')||['image/jpeg','image/png','image/webp'].includes(f.type));if(allowed.length!==files.length){setStatus('Certains fichiers ne sont pas pris en charge. Utilise des PDF, JPG, PNG ou WebP.','error');return}const btn=$('analyzeBtn');btn.disabled=true;previewRows=[];$('progressBar').style.width='0%';let diagnostics=[];try{const worker=await getOCRWorker();for(let i=0;i<allowed.length;i++){const f=allowed[i];setStatus(`Analyse du fichier ${i+1}/${allowed.length} : ${f.name}`);const result=await analyzeImage(f,worker,(p,total)=>setStatus(`Analyse ${f.name} — page ${p}/${total}`));previewRows.push(...result.rows);diagnostics.push('FICHIER : '+result.file+'\nLIGNES DÉTECTÉES : '+result.rows.length+'\nTEXTE RECONNU :\n'+(result.rawText||'(aucun texte reconnu)'));$('progressBar').style.width=Math.round((i+1)/allowed.length*100)+'%'}renderPreview();setStatus(previewRows.length?`${previewRows.length} ligne(s) potentielle(s) détectée(s). Vérifie les noms et horaires ci-dessous.`:'Aucune ligne avec deux horaires n’a été reconnue. Le fichier a été analysé ; consulte le texte reconnu ci-dessous ou ajoute les collaborateurs manuellement.',previewRows.length?'success':'error');const d=$('diagnostic');d.className='status';d.innerHTML='';const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Afficher le texte détecté (diagnostic)';const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.overflowWrap='anywhere';pre.textContent=diagnostics.join('\n\n====================\n\n');details.append(summary,pre);d.appendChild(details)}catch(e){console.error(e);setStatus('Erreur pendant l’analyse : '+(e.message||e)+'\nVérifie la connexion Internet et réessaie.','error')}finally{btn.disabled=false}});
-$('importBtn').addEventListener('click',()=>{const selected=previewRows.filter(r=>r.selected);let added=0;for(const r of selected){if(!r.name.trim()||!/^\d\d:\d\d$/.test(r.start)||!/^\d\d:\d\d$/.test(r.end)||minutes(r.end)<=minutes(r.start))continue;staff.push({name:r.name.trim(),start:r.start,end:r.end});added++}renderStaff();setStatus(`${added} collaborateur(s) importé(s).`,'success')});
-$('clearPreviewBtn').addEventListener('click',()=>{previewRows=[];renderPreview();$('diagnostic').className='hidden';setStatus('Résultats effacés.')});
-$('addStaffBtn').addEventListener('click',()=>{const name=$('staffName').value.trim(),start=$('staffStart').value,end=$('staffEnd').value;if(!name||!start||!end||minutes(end)<=minutes(start)){alert('Vérifie le nom et les horaires : l’heure de fin doit être après l’heure de début.');return}staff.push({name,start,end});renderStaff();$('staffName').value=''});
-$('clearStaffBtn').addEventListener('click',()=>{if(confirm('Supprimer tous les collaborateurs ?')){staff=[];renderStaff();$('planOutput').innerHTML=''}});
-$('exportBtn').addEventListener('click',()=>{if(!staff.length){alert('Aucun collaborateur à exporter.');return}const csv=[['Nom','Début','Fin','Durée en minutes'],...staff.map(s=>[s.name,s.start,s.end,duration(s.start,s.end)])].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='shiftpilot-collaborateurs.csv';a.click();URL.revokeObjectURL(url)});
-$('planBtn').addEventListener('click',()=>{if(!staff.length){$('planOutput').textContent='Ajoute d’abord des collaborateurs.';return}const sorted=[...staff].sort((a,b)=>minutes(a.start)-minutes(b.start));const lunches=[['12:00','13:00'],['13:00','14:00'],['14:00','15:00']];let html='<div class="table-wrap"><table><thead><tr><th>Collaborateur</th><th>Déjeuner proposé</th><th>Pause de 20 min proposée</th></tr></thead><tbody>';sorted.forEach((s,i)=>{const start=minutes(s.start),end=minutes(s.end);let lunch='À vérifier';if(end-start>=300){const slot=lunches.find(([a,b])=>minutes(a)>=start+120&&minutes(b)<=end-30);if(slot)lunch=slot[0]+'–'+slot[1];else lunch='À placer manuellement'}let breakStart=Math.max(start+60,Math.min(end-40,Math.floor((start+end)/2)));html+=`<tr><td>${escapeHtml(s.name)}</td><td>${lunch}</td><td>${fmt(breakStart)}–${fmt(breakStart+20)}</td></tr>`});html+='</tbody></table></div><p class="small">Proposition automatique simplifiée : les pauses déjeuner ne sont pas garanties sans conflit et les règles locales ne sont pas vérifiées exhaustivement.</p>';$('planOutput').innerHTML=html});
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-renderPreview();renderStaff();
+"use strict";
+
+/* =========================================================
+   CONFIGURATION ET DONNÉES
+   ========================================================= */
+
+const MAX_STAFF = 14;
+
+const LUNCH_SLOTS = [
+  [12 * 60, 13 * 60],
+  [13 * 60, 14 * 60],
+  [14 * 60, 15 * 60]
+];
+
+let staff = [];
+let previewRows = [];
+let workerPromise = null;
+
+
+/* =========================================================
+   OUTILS HORAIRES
+   ========================================================= */
+
+function timeToMinutes(value) {
+  if (typeof value === "number") {
+    return value;
+  }
+
+  if (!value) {
+    return NaN;
+  }
+
+  const match = String(value).match(/^(\d{1,2}):(\d{2})$/);
+
+  if (!match) {
+    return NaN;
+  }
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+
+  if (
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return NaN;
+  }
+
+  return hours * 60 + minutes;
+}
+
+
+function minutesToTime(minutes) {
+  if (minutes == null || !Number.isFinite(minutes)) {
+    return "Non planifiée";
+  }
+
+  const normalized = ((minutes % 1440) + 1440) % 1440;
+
+  const hours = Math.floor(normalized / 60);
+  const mins = normalized % 60;
+
+  return String(hours).padStart(2, "0") +
+    ":" +
+    String(mins).padStart(2, "0");
+}
+
+
+function formatRange(range) {
+  if (!range) {
+    return "Non planifiée";
+  }
+
+  return minutesToTime(range[0]) +
+    " – " +
+    minutesToTime(range[1]);
+}
+
+
+function overlap(startA, endA, startB, endB) {
+  return startA < endB && startB < endA;
+}
+
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+
+/* =========================================================
+   RECONNAISSANCE OCR DES HORAIRES
+   ========================================================= */
+
+function normalizeOCR(value) {
+  return String(value ?? "")
+    .replace(/[–—−]/g, "-")
+    .replace(/\u00a0/g, " ")
+    .replace(/[：]/g, ":")
+    .trim();
+}
+
+
+/*
+  Reconnaît notamment :
+  09:00
+  9:00
+  9h00
+  9 H 00
+  9.00
+
+  Attention : l'OCR peut confondre certains caractères.
+*/
+
+function findTimes(line) {
+  const text = normalizeOCR(line)
+    .replace(/[Il|]/g, "1")
+    .replace(/[oO]/g, "0");
+
+  const re =
+    /(?:^|\D)([01]?\d|2[0-3])\s*(?::|h|H|\.|;)\s*([0-5]\d)(?!\d)/g;
+
+  const found = [];
+  let match;
+
+  while ((match = re.exec(text)) !== null) {
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+
+    if (
+      hour >= 0 &&
+      hour <= 23 &&
+      minute >= 0 &&
+      minute <= 59
+    ) {
+      const value = hour * 60 + minute;
+
+      if (!found.includes(value)) {
+        found.push(value);
+      }
+    }
+  }
+
+  return found;
+}
+
+
+/*
+  Supprime les heures reconnues pour essayer d'isoler le nom.
+*/
+
+function guessName(line) {
+  let name = normalizeOCR(line);
+
+  name = name.replace(
+    /(?:^|\D)([01]?\d|2[0-3])\s*(?::|h|H|\.|;)\s*[0-5]\d(?!\d)/g,
+    " "
+  );
+
+  name = name.replace(/\b\d+\b/g, " ");
+
+  name = name
+    .replace(/[|_=:;.,()[\]{}<>/\\-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return name;
+}
+
+
+function guessLunch(start, end) {
+  /*
+    Proposition indicative :
+    un service d'au moins 6 heures est considéré comme
+    nécessitant potentiellement un déjeuner.
+
+    Vérifier et corriger cette valeur avant utilisation.
+  */
+
+  return end - start >= 360 ? "required" : "none";
+}
+
+
+/* =========================================================
+   GESTION DES COLLABORATEURS
+   ========================================================= */
+
+function showStatus(id, message, type = "") {
+  const element = document.getElementById(id);
+
+  element.textContent = message;
+  element.className = "status";
+
+  if (type) {
+    element.classList.add(type);
+  }
+}
+
+
+function hideStatus(id) {
+  const element = document.getElementById(id);
+
+  element.textContent = "";
+  element.className = "status hidden";
+}
+
+
+function validateStaff(name, start, end) {
+  if (!name || name.trim().length < 2) {
+    return "Le nom doit contenir au moins deux caractères.";
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+    return "Les horaires de début et de fin sont invalides.";
+  }
+
+  if (end <= start) {
+    return "La fin du service doit être après le début.";
+  }
+
+  if (end - start > 16 * 60) {
+    return "La durée du service dépasse 16 heures. Vérifie les horaires.";
+  }
+
+  return "";
+}
+
+
+function addStaff(data) {
+  if (staff.length >= MAX_STAFF) {
+    return "La limite de 14 collaborateurs est atteinte.";
+  }
+
+  const name = String(data.name || "").trim();
+  const start = Number(data.start);
+  const end = Number(data.end);
+
+  const error = validateStaff(name, start, end);
+
+  if (error) {
+    return error;
+  }
+
+  staff.push({
+    id: crypto.randomUUID
+      ? crypto.randomUUID()
+      : String(Date.now()) + "-" + Math.random(),
+
+    name,
+    start,
+    end,
+    lunchType: data.lunchType === "none" ? "none" : "required",
+
+    lunch: null,
+    late: null,
+    issues: []
+  });
+
+  renderStaff();
+
+  return "";
+}
+
+
+document.getElementById("staffForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  hideStatus("staffStatus");
+
+  const name = document.getElementById("staffName").value.trim();
+  const start = timeToMinutes(document.getElementById("staffStart").value);
+  const end = timeToMinutes(document.getElementById("staffEnd").value);
+  const lunchType = document.getElementById("lunchType").value;
+
+  const error = addStaff({
+    name,
+    start,
+    end,
+    lunchType
+  });
+
+  if (error) {
+    showStatus("staffStatus", error, "error");
+    return;
+  }
+
+  document.getElementById("staffName").value = "";
+
+  showStatus(
+    "staffStatus",
+    "Collaborateur ajouté avec succès.",
+    "success"
+  );
+});
+
+
+function renderStaff() {
+  const list = document.getElementById("staffList");
+
+  document.getElementById("staffCount").textContent =
+    staff.length + " / " + MAX_STAFF;
+
+  if (staff.length === 0) {
+    list.innerHTML =
+      '<p class="empty">Aucun collaborateur enregistré.</p>';
+    return;
+  }
+
+  list.innerHTML = staff.map(person => `
+    <div class="staff-item">
+      <div class="staff-top">
+        <span class="staff-name">${escapeHTML(person.name)}</span>
+
+        <button
+          type="button"
+          class="danger"
+          data-remove-staff="${escapeHTML(person.id)}"
+        >
+          Supprimer
+        </button>
+      </div>
+
+      <p>
+        Service :
+        <strong>
+          ${minutesToTime(person.start)}
+          –
+          ${minutesToTime(person.end)}
+        </strong>
+      </p>
+
+      <p class="muted">
+        Déjeuner :
+        ${person.lunchType === "required"
+          ? "obligatoire"
+          : "non planifié"}
+      </p>
+    </div>
+  `).join("");
+}
+
+
+document.getElementById("staffList").addEventListener("click", event => {
+  const button = event.target.closest("[data-remove-staff]");
+
+  if (!button) {
+    return;
+  }
+
+  const id = button.dataset.removeStaff;
+
+  staff = staff.filter(person => person.id !== id);
+
+  renderStaff();
+});
+
+
+document.getElementById("clearStaffBtn").addEventListener("click", () => {
+  if (staff.length === 0) {
+    return;
+  }
+
+  if (!confirm("Effacer tous les collaborateurs enregistrés ?")) {
+    return;
+  }
+
+  staff = [];
+
+  renderStaff();
+
+  hideStatus("planningStatus");
+
+  document.getElementById("planningSection").classList.add("hidden");
+});
+
+
+/* =========================================================
+   MOTEUR OCR
+   ========================================================= */
+
+async function getOCRWorker() {
+  if (!window.Tesseract) {
+    throw new Error(
+      "Le moteur OCR n'a pas pu être chargé. Vérifie ta connexion Internet."
+    );
+  }
+
+  if (!workerPromise) {
+    workerPromise = Tesseract.createWorker("fra");
+  }
+
+  try {
+    return await workerPromise;
+  } catch (error) {
+    workerPromise = null;
+    throw error;
+  }
+}
+
+
+/*
+  Analyse les lignes OCR et essaie de récupérer les horaires.
+
+  Limite :
+  si les horaires d'une même personne sont répartis sur
+  plusieurs lignes, cette version ne peut pas toujours
+  associer correctement les informations.
+*/
+
+async function analyzeImage(file, fileIndex, totalFiles, worker) {
+  showStatus(
+    "ocrStatus",
+    "Analyse de " + file.name +
+      " (" + (fileIndex + 1) + "/" + totalFiles + ")…"
+  );
+
+  const imageURL = URL.createObjectURL(file);
+
+  try {
+    const result = await worker.recognize(imageURL);
+
+    const lines = (result.data.text || "").split(/\r?\n/);
+
+    const detected = [];
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+
+      if (!line) {
+        continue;
+      }
+
+      const times = findTimes(line);
+
+      if (times.length < 2) {
+        continue;
+      }
+
+      let start = times[0];
+      let end = times[1];
+
+      /*
+        Écarte les horaires incohérents.
+      */
+
+      if (end <= start) {
+        continue;
+      }
+
+      /*
+        Évite les durées de service anormalement longues.
+      */
+
+      if (end - start > 16 * 60) {
+        continue;
+      }
+
+      let name = guessName(line);
+
+      if (
+        !name ||
+        name.length < 2 ||
+        /^\d+$/.test(name)
+      ) {
+        name = "Collaborateur détecté " +
+          (previewRows.length + detected.length + 1);
+      }
+
+      /*
+        Ignore les lignes d'en-tête.
+      */
+
+      if (
+        /horaire|planning|matin|après.midi|total|semaine/i.test(name) &&
+        !/[a-zà-ÿ]{3,}/i.test(
+          name.replace(
+            /horaire|planning|matin|après.midi|total|semaine/ig,
+            ""
+          )
+        )
+      ) {
+        continue;
+      }
+
+      /*
+        Évite les doublons stricts.
+      */
+
+      const duplicate = previewRows.some(person =>
+        person.name.toLowerCase() === name.toLowerCase() &&
+        person.start === start &&
+        person.end === end
+      ) || detected.some(person =>
+        person.name.toLowerCase() === name.toLowerCase() &&
+        person.start === start &&
+        person.end === end
+      );
+
+      if (duplicate) {
+        continue;
+      }
+
+      detected.push({
+        key: Date.now() + "-" + Math.random(),
+        name,
+        start,
+        end,
+        lunchType: guessLunch(start, end),
+        selected: true,
+        source: file.name
+      });
+    }
+
+    previewRows.push(...detected);
+
+    return {
+      file: file.name,
+      detected: detected.length,
+      rawText: result.data.text || ""
+    };
+
+  } finally {
+    URL.revokeObjectURL(imageURL);
+  }
+}
+
+
+/* =========================================================
+   AFFICHAGE ET CORRECTION DE L'APERÇU OCR
+   ========================================================= */
+
+function renderOCRPreview() {
+  const section = document.getElementById("ocrPreviewSection");
+  const container = document.getElementById("ocrPreview");
+
+  section.classList.remove("hidden");
+
+  if (previewRows.length === 0) {
+    container.innerHTML = `
+      <p class="empty">
+        Aucun collaborateur n'a été détecté.
+        Essaie une photo plus nette, ou saisis les horaires manuellement.
+      </p>
+    `;
+    return;
+  }
+
+  container.innerHTML = previewRows.map((person, index) => `
+    <div class="preview-item">
+
+      <label class="check-row">
+        <input
+          type="checkbox"
+          data-preview-selected="${index}"
+          ${person.selected ? "checked" : ""}
+        >
+        Importer cette ligne
+      </label>
+
+      <div class="preview-fields">
+
+        <div class="name-field">
+          <label>Nom</label>
+
+          <input
+            type="text"
+            data-preview-name="${index}"
+            value="${escapeHTML(person.name)}"
+          >
+        </div>
+
+        <div>
+          <label>Début</label>
+
+          <input
+            type="time"
+            data-preview-start="${index}"
+            value="${minutesToTime(person.start)}"
+          >
+        </div>
+
+        <div>
+          <label>Fin</label>
+
+          <input
+            type="time"
+            data-preview-end="${index}"
+            value="${minutesToTime(person.end)}"
+          >
+        </div>
+
+        <div class="preview-select">
+          <label>Déjeuner</label>
+
+          <select data-preview-lunch="${index}">
+            <option
+              value="required"
+              ${person.lunchType === "required" ? "selected" : ""}
+            >
+              Déjeuner obligatoire (1 h)
+            </option>
+
+            <option
+              value="none"
+              ${person.lunchType === "none" ? "selected" : ""}
+            >
+              Aucun déjeuner
+            </option>
+          </select>
+        </div>
+
+      </div>
+
+      <p class="muted">
+        Photo source : ${escapeHTML(person.source)}
+      </p>
+
+    </div>
+  `).join("");
+}
+
+
+/*
+  Sauvegarde les modifications faites dans l'aperçu.
+*/
+
+function updatePreviewFromInputs() {
+  previewRows.forEach((person, index) => {
+    const selected = document.querySelector(
+      `[data-preview-selected="${index}"]`
+    );
+
+    const name = document.querySelector(
+      `[data-preview-name="${index}"]`
+    );
+
+    const start = document.querySelector(
+      `[data-preview-start="${index}"]`
+    );
+
+    const end = document.querySelector(
+      `[data-preview-end="${index}"]`
+    );
+
+    const lunch = document.querySelector(
+      `[data-preview-lunch="${index}"]`
+    );
+
+    if (selected) {
+      person.selected = selected.checked;
+    }
+
+    if (name) {
+      person.name = name.value.trim();
+    }
+
+    if (start) {
+      person.start = timeToMinutes(start.value);
+    }
+
+    if (end) {
+      person.end = timeToMinutes(end.value);
+    }
+
+    if (lunch) {
+      person.lunchType = lunch.value;
+    }
+  });
+}
+
+
+document.getElementById("ocrPreview").addEventListener("change", () => {
+  updatePreviewFromInputs();
+});
+
+
+document.getElementById("ocrPreview").addEventListener("input", () => {
+  updatePreviewFromInputs();
+});
+
+
+document.getElementById("selectAllBtn").addEventListener("click", () => {
+  updatePreviewFromInputs();
+
+  previewRows.forEach(person => {
+    person.selected = true;
+  });
+
+  renderOCRPreview();
+});
+
+
+/* =========================================================
+   IMPORT DES PHOTOS
+   ========================================================= */
+
+document.getElementById("analyzeBtn").addEventListener("click", async () => {
+  const files = Array.from(
+    document.getElementById("ocrFiles").files || []
+  );
+
+  if (files.length === 0) {
+    showStatus(
+      "ocrStatus",
+      "Sélectionne au moins une photo avant de lancer l'analyse.",
+      "warning"
+    );
+
+    return;
+  }
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  const invalidFiles = files.filter(file =>
+    !allowedTypes.includes(file.type)
+  );
+
+  if (invalidFiles.length > 0) {
+    showStatus(
+      "ocrStatus",
+      "Certains fichiers ne sont pas des images JPG, PNG ou WebP.",
+      "error"
+    );
+
+    return;
+  }
+
+  const button = document.getElementById("analyzeBtn");
+
+  button.disabled = true;
+
+  previewRows = [];
+
+  document.getElementById("ocrPreviewSection").classList.add("hidden");
+
+  try {
+    showStatus(
+      "ocrStatus",
+      "Chargement du moteur de reconnaissance OCR…"
+    );
+
+    const worker = await getOCRWorker();
+
+    let totalDetected = 0;
+
+    for (let index = 0; index < files.length; index++) {
+      const result = await analyzeImage(
+        files[index],
+        index,
+        files.length,
+        worker
+      );
+
+      totalDetected += result.detected;
+    }
+
+    renderOCRPreview();
+
+    if (totalDetected === 0) {
+      showStatus(
+        "ocrStatus",
+        "Aucune ligne avec deux horaires n'a été reconnue. " +
+        "La photo a été analysée, mais les heures n'ont pas été " +
+        "correctement identifiées. Tu peux ajouter les collaborateurs " +
+        "manuellement.",
+        "warning"
+      );
+    } else {
+      showStatus(
+        "ocrStatus",
+        totalDetected + " ligne(s) détectée(s). " +
+        "Vérifie les noms et les horaires avant l'import.",
+        "success"
+      );
+    }
+
+  } catch (error) {
+    console.error("Erreur OCR :", error);
+
+    showStatus(
+      "ocrStatus",
+      "Erreur pendant l'analyse : " +
+      (error.message || "impossible de lire la photo") +
+      ". Vérifie la connexion Internet et réessaie.",
+      "error"
+    );
+
+  } finally {
+    button.disabled = false;
+  }
+});
+
+
+document.getElementById("importSelectedBtn").addEventListener("click", () => {
+  updatePreviewFromInputs();
+
+  const selected = previewRows.filter(person => person.selected);
+
+  if (selected.length === 0) {
+    showStatus(
+      "ocrStatus",
+      "Aucune ligne n'est sélectionnée.",
+      "warning"
+    );
+
+    return;
+  }
+
+  let imported = 0;
+  let rejected = 0;
+  const errors = [];
+
+  for (const person of selected) {
+    if (staff.length >= MAX_STAFF) {
+      errors.push("La limite de 14 collaborateurs est atteinte.");
+      rejected++;
+      break;
+    }
+
+    const error = addStaff({
+      name: person.name,
+      start: person.start,
+      end: person.end,
+      lunchType: person.lunchType
+    });
+
+    if (error) {
+      errors.push(person.name + " : " + error);
+      rejected++;
+    } else {
+      imported++;
+    }
+  }
+
+  let message = imported + " collaborateur(s) importé(s).";
+
+  if (rejected > 0) {
+    message += " " + rejected + " ligne(s) refusée(s).";
+  }
+
+  if (errors.length > 0) {
+    message += " " + errors.slice(0, 3).join(" ");
+  }
+
+  showStatus(
+    "ocrStatus",
+    message,
+    rejected > 0 ? "warning" : "success"
+  );
+
+  renderStaff();
+});
+
+
+/* =========================================================
+   PLANIFICATION DES DÉJEUNERS ET DES PAUSES BREAK
+   ========================================================= */
+
+/*
+  Règles :
+  - Déjeuner d'une heure dans un créneau entre 12 h et 15 h.
+  - Plusieurs déjeuners peuvent se chevaucher.
+  - Pause Break de 20 minutes entre 1 h et 2 h avant la fin
+    du service.
+  - Deux pauses Break de collaborateurs différents ne doivent
+    jamais se chevaucher.
+  - La pause Break ne doit pas chevaucher le déjeuner de la
+    personne concernée.
+  - Elle peut chevaucher le déjeuner d'un autre collaborateur.
+*/
+
+function planBreaks() {
+  const issues = [];
+
+  const planned = staff.map(person => ({
+    ...person,
+    lunch: null,
+    late: null,
+    issues: []
+  }));
+
+  /*
+    Première étape : planifier les déjeuners.
+
+    Les chevauchements entre déjeuners sont autorisés.
+  */
+
+  const lunchWorkers = planned.filter(person =>
+    person.lunchType === "required"
+  );
+
+  for (const person of lunchWorkers) {
+    const choices = LUNCH_SLOTS.filter(([start, end]) =>
+      person.start <= start &&
+      person.end >= end
+    );
+
+    if (choices.length > 0) {
+      /*
+        Répartition indicative entre les créneaux :
+        privilégie le créneau actuellement le moins utilisé.
+        Les chevauchements restent autorisés.
+      */
+
+      const counts = LUNCH_SLOTS.map(slot =>
+        lunchWorkers.filter(other =>
+          other.lunch &&
+          other.lunch[0] === slot[0] &&
+          other.lunch[1] === slot[1]
+        ).length
+      );
+
+      const available = choices.slice().sort((a, b) => {
+        const indexA = LUNCH_SLOTS.findIndex(slot =>
+          slot[0] === a[0] && slot[1] === a[1]
+        );
+
+        const indexB = LUNCH_SLOTS.findIndex(slot =>
+          slot[0] === b[0] && slot[1] === b[1]
+        );
+
+        return counts[indexA] - counts[indexB];
+      });
+
+      person.lunch = available[0].slice();
+
+    } else {
+      const message =
+        person.name +
+        " : aucun créneau déjeuner d'une heure compatible " +
+        "entre 12 h et 15 h.";
+
+      person.issues.push(message);
+      issues.push(message);
+    }
+  }
+
+  /*
+    Deuxième étape : planifier les pauses Break.
+
+    On essaie les créneaux par pas de cinq minutes.
+    La pause doit être entièrement comprise entre une et
+    deux heures avant la fin du service.
+  */
+
+  const breakWorkers = planned.slice().sort((a, b) =>
+    a.end - b.end
+  );
+
+  for (const person of breakWorkers) {
+    const earliest = Math.max(
+      person.start,
+      person.end - 120
+    );
+
+    const latest = person.end - 60;
+
+    let selected = null;
+
+    for (
+      let start = Math.ceil(earliest / 5) * 5;
+      start <= latest;
+      start += 5
+    ) {
+      const end = start + 20;
+
+      /*
+        La pause doit rester dans le service.
+      */
+
+      if (start < person.start || end > person.end) {
+        continue;
+      }
+
+      /*
+        Elle ne peut pas chevaucher le déjeuner de cette
+        même personne.
+      */
+
+      if (
+        person.lunch &&
+        overlap(
+          start,
+          end,
+          person.lunch[0],
+          person.lunch[1]
+        )
+      ) {
+        continue;
+      }
+
+      /*
+        Seules les pauses Break des autres collaborateurs
+        bloquent ce créneau.
+
+        On ne vérifie volontairement PAS les déjeuners
+        des autres collaborateurs.
+      */
+
+      const clash = planned.some(other => {
+        if (other.id === person.id) {
+          return false;
+        }
+
+        return other.late &&
+          overlap(
+            start,
+            end,
+            other.late[0],
+            other.late[1]
+          );
+      });
+
+      if (clash) {
+        continue;
+      }
+
+      selected = [start, end];
+      break;
+    }
+
+    if (selected) {
+      person.late = selected;
+
+    } else {
+      const message =
+        person.name +
+        " : aucune pause Break de 20 minutes n'a pu être " +
+        "placée entre 2 h et 1 h avant la fin du service, " +
+        "sans chevaucher une autre pause Break ni son propre déjeuner.";
+
+      person.issues.push(message);
+      issues.push(message);
+    }
+  }
+
+  return {
+    planned,
+    issues
+  };
+}
+
+
+/* =========================================================
+   AFFICHAGE DU PLANNING
+   ========================================================= */
+
+function renderPlanning(result) {
+  const section = document.getElementById("planningSection");
+  const list = document.getElementById("planningList");
+
+  section.classList.remove("hidden");
+
+  list.innerHTML = result.planned.map(person => {
+    const workedMinutes =
+      person.end -
+      person.start -
+      (person.lunchType === "required" ? 60 : 0) -
+      (person.late ? 20 : 0);
+
+    const issuesHTML = person.issues.length
+      ? `
+        <div class="status warning">
+          ${person.issues.map(issue =>
+            escapeHTML(issue)
+          ).join("<br>")}
+        </div>
+      `
+      : "";
+
+    return `
+      <div class="planning-item">
+
+        <div class="planning-top">
+          <strong>${escapeHTML(person.name)}</strong>
+
+          <span class="badge">
+            Service :
+            ${minutesToTime(person.start)}
+            –
+            ${minutesToTime(person.end)}
+          </span>
+        </div>
+
+        <div class="planning-times">
+
+          <div class="time-box">
+            <strong>Déjeuner — 1 h</strong>
+            ${person.lunchType === "none"
+              ? "Non planifié"
+              : formatRange(person.lunch)}
+          </div>
+
+          <div class="time-box">
+            <strong>Break — 20 min</strong>
+            ${formatRange(person.late)}
+          </div>
+
+        </div>
+
+        <p>
+          <strong>Temps travaillé estimé :</strong>
+          ${Math.floor(workedMinutes / 60)} h
+          ${workedMinutes % 60} min
+        </p>
+
+        ${issuesHTML}
+
+      </div>
+    `;
+  }).join("");
+}
+
+
+document.getElementById("generateBtn").addEventListener("click", () => {
+  if (staff.length === 0) {
+    showStatus(
+      "planningStatus",
+      "Ajoute au moins un collaborateur avant de générer le planning.",
+      "warning"
+    );
+
+    return;
+  }
+
+  hideStatus("planningStatus");
+
+  const result = planBreaks();
+
+  renderPlanning(result);
+
+  if (result.issues.length > 0) {
+    showStatus(
+      "planningStatus",
+      result.issues.length +
+      " problème(s) détecté(s). Vérifie les avertissements " +
+      "affichés sous les collaborateurs. Le planning est une proposition " +
+      "et peut nécessiter un ajustement manuel.",
+      "warning"
+    );
+  } else {
+    showStatus(
+      "planningStatus",
+      "Planning généré. Vérifie les horaires avant de les appliquer.",
+      "success"
+    );
+  }
+});
+
+
+/* =========================================================
+   EXPORT CSV
+   ========================================================= */
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const cards = Array.from(
+    document.querySelectorAll(".planning-item")
+  );
+
+  if (cards.length === 0) {
+    showStatus(
+      "planningStatus",
+      "Génère d'abord un planning.",
+      "warning"
+    );
+
+    return;
+  }
+
+  const rows = [
+    [
+      "Collaborateur",
+      "Début service",
+      "Fin service",
+      "Déjeuner",
+      "Break",
+      "Temps travaillé estimé",
+      "Avertissements"
+    ]
+  ];
+
+  const planned = planBreaks();
+
+  for (const person of planned.planned) {
+    const workedMinutes =
+      person.end -
+      person.start -
+      (person.lunchType === "required" ? 60 : 0) -
+      (person.late ? 20 : 0);
+
+    rows.push([
+      person.name,
+      minutesToTime(person.start),
+      minutesToTime(person.end),
+      person.lunchType === "none"
+        ? "Non planifié"
+        : formatRange(person.lunch),
+      formatRange(person.late),
+      Math.floor(workedMinutes / 60) +
+        " h " +
+        (workedMinutes % 60) +
+        " min",
+      person.issues.join(" | ")
+    ]);
+  }
+
+  const csv = rows.map(row =>
+    row.map(value =>
+      '"' + String(value ?? "").replace(/"/g, '""') + '"'
+    ).join(";")
+  ).join("\r\n");
+
+  const blob = new Blob(
+    ["\uFEFF" + csv],
+    { type: "text/csv;charset=utf-8;" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "ShiftPilot-AI-planning.csv";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+});
+
+
+/* =========================================================
+   INITIALISATION
+   ========================================================= */
+
+renderStaff();
+
 </script>
+
 </body>
 </html>
