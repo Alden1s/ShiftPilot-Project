@@ -1,0 +1,140 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12352b">
+<title>ShiftPilot AI</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172a23;background:#f3f6f4}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#12352b;color:white;padding:22px 18px}
+header h1{margin:0 0 7px;font-size:25px}
+header p{margin:0;color:#d4e5db;font-size:14px}
+main{max-width:850px;margin:auto;padding:16px}
+.card{background:white;border-radius:14px;padding:17px;margin-bottom:16px;box-shadow:0 2px 9px #102e1b0c}
+h2{font-size:18px;margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:bold;margin:10px 0 5px}
+input,button{font:inherit}
+input{width:100%;padding:11px;border:1px solid #ccd7d0;border-radius:8px;background:white}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{border:0;border-radius:9px;padding:12px;background:#17684d;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#e5eee8;color:#174b37}
+button.danger{background:#f8e7e4;color:#9b3024}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+.actions button{flex:1}
+.staff{border:1px solid #e0e8e2;border-radius:10px;padding:13px;margin:10px 0}
+.staff h3{margin:0 0 8px;font-size:16px}
+.small{font-size:12px;color:#627269}
+.result{padding:12px;background:#eef5f0;border-radius:9px;margin:9px 0}
+.warning{padding:12px;background:#fff2dc;border-radius:9px;margin:9px 0;color:#744b00}
+.error{padding:12px;background:#fbe9e6;border-radius:9px;margin:9px 0;color:#8b2e24}
+footer{font-size:12px;color:#65736b;padding:8px 0 24px}
+@media(min-width:600px){.fields.three{grid-template-columns:1fr 1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>ShiftPilot AI</h1>
+<p>Planification des horaires et des pauses du personnel</p>
+</header>
+<main>
+<section class="card">
+<h2>1. Ajouter un collaborateur</h2>
+<label for="name">Nom ou identifiant</label>
+<input id="name" placeholder="Ex. Collaborateur 1">
+<div class="fields">
+<div><label for="start">Début du travail</label><input id="start" type="time" value="09:00"></div>
+<div><label for="end">Fin du travail</label><input id="end" type="time" value="18:00"></div>
+</div>
+<div class="actions">
+<button onclick="addStaff()">+ Ajouter</button>
+<button class="secondary" onclick="document.getElementById('importFile').click()">Importer un PDF / une photo</button>
+</div>
+<input id="importFile" type="file" accept="image/*,.pdf" multiple hidden>
+<p class="small">L'import automatique des horaires sera ajouté dans une prochaine étape. Pour le moment, sa sélection ne remplit pas les horaires.</p>
+</section>
+
+<section class="card">
+<h2>2. Équipe enregistrée</h2>
+<div id="staffList"><p class="small">Aucun collaborateur ajouté.</p></div>
+<div class="actions">
+<button onclick="planBreaks()">Organiser les pauses</button>
+<button class="secondary" onclick="clearStaff()">Tout effacer</button>
+</div>
+</section>
+
+<section class="card">
+<h2>3. Proposition de planning</h2>
+<div id="results"><p class="small">Ajoute les collaborateurs, puis lance l'organisation des pauses.</p></div>
+</section>
+<footer>Prototype de démonstration. Vérifie et valide chaque planning avant utilisation réelle. Les données restent dans cette page et ne sont pas envoyées à un serveur par ce code.</footer>
+</main>
+<script>
+let staff=[];
+let nextId=1;
+const $=id=>document.getElementById(id);
+function mins(v){if(!v)return NaN;let [h,m]=v.split(':').map(Number);return h*60+m}
+function clock(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function addStaff(){
+ let name=$('name').value.trim()||'Collaborateur '+nextId;
+ let s=mins($('start').value),e=mins($('end').value);
+ if(!Number.isFinite(s)||!Number.isFinite(e)||e<=s){alert('Vérifie les horaires. La fin doit être après le début, sur la même journée.');return}
+ if(staff.length>=14){alert('Maximum : 14 collaborateurs.');return}
+ staff.push({id:nextId++,name,start:s,end:e,lunch:null,late:null});
+ $('name').value='';
+ renderStaff();
+}
+function renderStaff(){
+ $('staffList').innerHTML=staff.length?staff.map(p=>`<div class="staff"><h3>${esc(p.name)}</h3><div class="small">${clock(p.start)} – ${clock(p.end)} · Amplitude ${((p.end-p.start)/60).toFixed(2).replace('.',',')} h</div><button class="danger" style="margin-top:9px;padding:8px" onclick="removeStaff(${p.id})">Supprimer</button></div>`).join(''):'<p class="small">Aucun collaborateur ajouté.</p>';
+}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function removeStaff(id){staff=staff.filter(p=>p.id!==id);renderStaff();$('results').innerHTML='<p class="small">Relance l’organisation des pauses après toute modification.</p>'}
+function clearStaff(){if(confirm('Effacer tous les collaborateurs ?')){staff=[];renderStaff();$('results').innerHTML='Planning effacé.'}}
+function overlap(a,b,c,d){return a<d&&c<b}
+function planBreaks(){
+ if(!staff.length){alert('Ajoute au moins un collaborateur.');return}
+ staff.forEach(p=>{p.lunch=null;p.late=null});
+ let issues=[];
+ // Les trois créneaux déjeuner sont fixes : un seul collaborateur par créneau.
+ let slots=[[720,780],[780,840],[840,900]];
+ let order=[...staff].sort((a,b)=>a.start-b.start||b.end-a.end);
+ for(let p of order){
+  let choices=slots.filter(([a,b])=>p.start<=a&&p.end>=b&&!staff.some(q=>q!==p&&q.lunch&&overlap(a,b,q.lunch[0],q.lunch[1])));
+  if(choices.length){
+   choices.sort((x,y)=>staff.filter(q=>q.lunch&&q.lunch[0]===x[0]).length-staff.filter(q=>q.lunch&&q.lunch[0]===y[0]).length);
+   p.lunch=choices[0];
+  }else issues.push(p.name+': aucun créneau déjeuner libre compatible (12 h–15 h).');
+ }
+ // Pauses de 20 min : départ entre 2 h et 1 h avant la fin.
+ // Recherche par pas de 5 minutes, sans chevaucher aucune pause déjà planifiée.
+ for(let p of [...order].sort((a,b)=>a.end-b.end)){
+  let earliest=Math.max(p.start,p.end-120),latest=p.end-60;
+  let found=null;
+  for(let t=Math.ceil(earliest/5)*5;t<=latest;t+=5){
+   if(t+20>p.end)continue;
+   let clash=staff.some(q=>{
+    if(q===p)return false;
+    return (q.lunch&&overlap(t,t+20,q.lunch[0],q.lunch[1]))||
+           (q.late&&overlap(t,t+20,q.late[0],q.late[1]));
+   })||(p.lunch&&overlap(t,t+20,p.lunch[0],p.lunch[1]));
+   if(!clash){found=[t,t+20];break}
+  }
+  if(found)p.late=found;
+  else issues.push(p.name+': impossible de placer la pause de 20 min sans chevauchement.');
+ }
+ let html='';
+ if(issues.length)html+='<div class="warning"><strong>Attention : planning incomplet</strong><br>'+issues.map(esc).join('<br>')+'<br>Une validation humaine est nécessaire.</div>';
+ else html+='<div class="result"><strong>Proposition générée.</strong><br>Vérifie et valide les horaires avant application.</div>';
+ html+=staff.map(p=>{
+  let worked=p.end-p.start-(p.lunch?60:0)-(p.late?20:0);
+  return `<div class="staff"><h3>${esc(p.name)}</h3><div>Travail : ${clock(p.start)} – ${clock(p.end)}</div><div>Déjeuner : <strong>${p.lunch?clock(p.lunch[0])+' – '+clock(p.lunch[1]):'À organiser manuellement'}</strong></div><div>Pause de 20 min : <strong>${p.late?clock(p.late[0])+' – '+clock(p.late[1]):'À organiser manuellement'}</strong></div><div class="result">Temps travaillé estimé : <strong>${Math.floor(Math.max(0,worked)/60)} h ${Math.max(0,worked)%60} min</strong></div></div>`;
+ }).join('');
+ html+='<p class="small">Les horaires proposés sont indicatifs. Contrôle les règles applicables, les pauses obligatoires et la couverture du service. Ce prototype ne remplace pas une validation par un responsable.</p>';
+ $('results').innerHTML=html;
+}
+</script>
+</body>
+</html>
