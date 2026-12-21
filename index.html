@@ -443,17 +443,22 @@ function planBreaks(){
  const lunchWorkers=staff.filter(p=>p.lunchType==='required')
   .sort((a,b)=>a.start-b.start||b.end-a.end);
 
- // Déjeuners obligatoires : trois créneaux fixes.
+ // Déjeuners obligatoires : chevauchements autorisés.
  for(const p of lunchWorkers){
-  const choices=slots.filter(([a,b])=>
-   p.start<=a&&p.end>=b&&
-   !staff.some(q=>q.lunch&&overlap(a,b,q.lunch[0],q.lunch[1]))
-  );
-  if(choices.length){
-   p.lunch=choices[0];
-  }else{
-   issues.push(p.name+': aucun créneau déjeuner compatible entre 12 h et 15 h.');
-  }
+   const choices=slots.filter(([a,b])=>
+     p.start<=a && p.end>=b
+   );
+
+   if(choices.length){
+     // Choisir un créneau compatible avec les horaires.
+     // Plusieurs collaborateurs peuvent déjeuner ensemble.
+     p.lunch=choices[0];
+   }else{
+     issues.push(
+       p.name+
+       ': aucun créneau déjeuner compatible entre 12 h et 15 h.'
+     );
+   }
  }
 
  // Pauses de 20 min : début entre 2 h et 1 h avant la fin.
