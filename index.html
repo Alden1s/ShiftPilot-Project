@@ -213,14 +213,29 @@ function normalizeOCR(text){
   .replace(/\b(\d{1,2})[.,](\d{2})\b/g,'$1:$2');
 }
 
+```javascript
 function findTimes(line){
- const text=normalizeOCR(line);
- const re=/(?:^|\D)([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?!\d)/g;
+ const text=normalizeOCR(line)
+  .replace(/[Il|]/g,'1')
+  .replace(/[oO]/g,'0');
+
+ const re=/(?:^|\D)([01]?\d|2[0-3])\s*(?::|h|H|\.|;)\s*([0-5]\d)(?!\d)/g;
  const found=[];
  let match;
+
  while((match=re.exec(text))!==null){
-  found.push(Number(match[1])*60+Number(match[2]));
+  const hour=Number(match[1]);
+  const minute=Number(match[2]);
+
+  if(hour>=0&&hour<=23&&minute>=0&&minute<=59){
+   const value=hour*60+minute;
+
+   if(!found.includes(value)){
+    found.push(value);
+   }
+  }
  }
+
  return found;
 }
 
