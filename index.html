@@ -1085,11 +1085,17 @@ async function analyzeImage(file, fileIndex, totalFiles, worker) {
 
   previewRows.push(...detected);
 
-  return {
-    file: file.name,
-    detected: detected.length,
-    rawText: allText.join("\n")
-  };
+// Diagnostic temporaire du moteur OCR
+alert(
+  "TEXTE RECONNU PAR OCR :\n\n" +
+  (allText.join("\n").trim() || "Aucun texte reconnu")
+);
+
+return {
+  file: file.name,
+  detected: detected.length,
+  rawText: allText.join("\n")
+};
 }
 
 /* =========================================================
