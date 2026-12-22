@@ -9,9 +9,9 @@
 </style>
 </head>
 <body>
-<header><div><h1>ShiftPilot AI</h1><p>Planning hebdomadaire et organisation des pauses</p></div><small>Version 3.4</small></header>
+<header><div><h1>ShiftPilot AI</h1><p>Planning hebdomadaire et organisation des pauses</p></div><small>Version 3.5</small></header>
 <main>
-<section id="imports"><h2>Importer un planning</h2><p class="muted">PDF numérique ou scanné, JPG, PNG, WebP. Lecture locale dans le navigateur. Les bibliothèques OCR sont téléchargées sur Internet.</p>
+<section id="imports"><h2>Importer un planning</h2><p class="muted">PDF numérique ou scanné, JPG, PNG, WebP. Lecture locale dans le navigateur. Les bibliothèques OCR sont téléchargées sur Internet. La lecture des tableaux utilise un zoom ciblé, le nettoyage des traits et plusieurs contrastes si nécessaire. L’analyse peut prendre plus de temps.</p>
 <label for="files">Documents de la même semaine</label><input id="files" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple>
 <div class="grid"><div><label for="rotation">Orientation du document</label><select id="rotation"><option value="auto">Automatique</option><option value="0">0°</option><option value="90">+90°</option><option value="180">+180°</option><option value="270">+270°</option></select></div><div><label for="format">Type de planning</label><select id="format"><option value="weekly">Tableau hebdomadaire (modèle fourni)</option><option value="daily">Liste simple d'un jour</option></select></div></div>
 <div class="row"><button id="analyze">Analyser les documents</button><button id="cancel" class="secondary" disabled>Arrêter après la cellule en cours</button></div>
@@ -122,7 +122,7 @@ function crop(c,g,x1,x2,y1,y2,clean=true){const kx=c.width/g.w,ky=c.height/g.h,m
  // Ne jamais élargir le cadrage vers les répétitions sous parenthèses.
  const upperRows=[];
  const topBlock=canvas(w,Math.min(h,Math.round(w*.47))),tb=topBlock.getContext("2d");tb.drawImage(out,0,0,w,topBlock.height,0,0,w,topBlock.height);
- const upperThumb=topBlock.toDataURL("image/jpeg",.92);
+ const upperThumb=topBlock.toDataURL("image/png");
  for(const [a,b] of [[.025,.148],[.165,.31],[.315,.465]]){
    const left=Math.round(w*.10),right=Math.round(w*.90),top=Math.max(0,Math.floor(w*a)),bottom=Math.min(h,Math.ceil(w*b));
    if(bottom<=top||right<=left){upperRows.push(null);continue;}
@@ -192,46 +192,81 @@ function contrastBand(src){
  for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];p[i]=p[i+1]=p[i+2]=g<threshold?0:255;p[i+3]=255;}
  ctx.putImageData(d,0,0);return out;
 }
+// Nettoyer la grille AVANT le zoom : les traits sont parfois pris pour
+// des chiffres et une bande vide peut alors sembler contenir un horaire.
+function prepareTimeBand(src){
+ if(!src)return null;
+ const w=src.width,h=src.height,ctx=src.getContext("2d",{willReadFrequently:true}),d=ctx.getImageData(0,0,w,h),p=d.data;
+ const gray=new Uint8Array(w*h),left=18,right=w-18,top=18,bottom=h-18,bw=right-left,bh=bottom-top;
+ for(let i=0;i<gray.length;i++)gray[i]=Math.round(.299*p[4*i]+.587*p[4*i+1]+.114*p[4*i+2]);
+ // Les lignes horizontales traversent une grande fraction de la case.
+ for(let y=top;y<bottom;y++){
+   let n=0,run=0,max=0;
+   for(let x=left;x<right;x++){if(gray[y*w+x]<215){n++;run++;max=Math.max(max,run);}else run=0;}
+   if(max>bw*.38||n>bw*.55)gray.fill(255,y*w+left,y*w+right);
+ }
+ // Les bordures verticales se trouvent aux extrémités, pas dans les heures.
+ for(let x=left;x<right;x++){
+   if(x>left+bw*.16&&x<right-bw*.16)continue;
+   let run=0,max=0;
+   for(let y=top;y<bottom;y++){if(gray[y*w+x]<200){run++;max=Math.max(max,run);}else run=0;}
+   if(max>bh*.52)for(let y=top;y<bottom;y++)gray[y*w+x]=255;
+ }
+ // Masquer la petite marge latérale où peuvent subsister des bordures.
+ let x0=w,x1=0,y0=h,y1=0,n=0;
+ const l=left+Math.round(bw*.075),r=right-Math.round(bw*.075);
+ for(let y=top;y<bottom;y++)for(let x=l;x<r;x++)if(gray[y*w+x]<150){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);n++;}
+ if(n<bw*bh*.003||x1-x0<bw*.12||y1-y0<5)return null;
+ // Boîte englobante + marge : zoom local sur les caractères, sans étendre
+ // la lecture aux cadres inférieurs. La hauteur cible est limitée sur mobile.
+ const pad=7; x0=Math.max(l,x0-pad);x1=Math.min(r-1,x1+pad);y0=Math.max(top,y0-pad);y1=Math.min(bottom-1,y1+pad);
+ const cw=x1-x0+1,ch=y1-y0+1,out=canvas(cw,ch),oc=out.getContext("2d"),im=oc.createImageData(cw,ch);
+ for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){let g=gray[(y+y0)*w+x+x0],i=(y*cw+x)*4;g=Math.max(0,Math.min(255,(g-45)*255/180));im.data[i]=im.data[i+1]=im.data[i+2]=g;im.data[i+3]=255;}
+ oc.putImageData(im,0,0);
+ const scale=Math.min(3,Math.max(1,100/ch),1000/cw),zoom=canvas(cw*scale+48,ch*scale+48),zc=zoom.getContext("2d");
+ zc.fillStyle="#fff";zc.fillRect(0,0,zoom.width,zoom.height);zc.imageSmoothingEnabled=true;zc.imageSmoothingQuality="high";zc.drawImage(out,24,24,zoom.width-48,zoom.height-48);
+ return zoom;
+}
+function inverseBand(src){
+ const out=canvas(src.width,src.height),ctx=out.getContext("2d",{willReadFrequently:true});ctx.drawImage(src,0,0);
+ const d=ctx.getImageData(0,0,out.width,out.height);for(let i=0;i<d.data.length;i+=4){d.data[i]=255-d.data[i];d.data[i+1]=255-d.data[i+1];d.data[i+2]=255-d.data[i+2];}
+ ctx.putImageData(d,0,0);return out;
+}
 async function readUpperCell(cell){
  const rows=cell.upperRows;
- // La couleur est un indice de situation, pas une source horaire.
  if(cell.colors.blue>.07)return {x:{status:"rest",ranges:[],note:"Case bleue : repos présumé."},raw:"Repos (couleur)"};
  if(cell.colors.yellow>.025)return {x:{status:"unknown",ranges:[],note:"RCD / récupération possible : confirmer la présence ou l’absence."},raw:"Case jaune : vérifier"};
+ const cleanFirst=prepareTimeBand(rows[1]?.image),cleanSecond=prepareTimeBand(rows[2]?.image);
+ const hasFirst=!!cleanFirst,hasSecond=!!cleanSecond;
  const complete=await recognize(cell.upperThumb,"6");
- const expected=rows[2]&&rows[2].ink>.005?2:rows[1]&&rows[1].ink>.005?1:0;
+ const numeric="0123456789.:-,hHOIlJ";
  const lines=complete.split(/\r?\n/).filter(t=>pairs(t).length===1);
- // Lecture du petit bloc en priorité : la couleur et les traits originaux
- // facilitent la reconnaissance des chiffres. Les bandes isolées sont le secours.
+ const expected=hasSecond?2:hasFirst?1:0;
  const blockResult=expected&&lines.length===expected?endpointsFromUpper(lines[0],lines.at(-1),expected===2):null;
- const readBand=async row=>row&&row.ink>.005?await recognize(row.image,"7"): "";
- const first=await readBand(rows[1]),second=await readBand(rows[2]);
- const hasFirst=!!(rows[1]&&rows[1].ink>.005),hasSecond=!!(rows[2]&&rows[2].ink>.005);
  if(hasFirst||hasSecond){
-   if(!hasFirst)return {x:{status:"unknown",ranges:[],note:"Première plage absente ou illisible : vérifier."},raw:second};
-   const endRow=hasSecond?rows[2]:rows[1],endRaw=hasSecond?second:first;
-   const votesA=[],votesB=[],details=[];
+   if(!hasFirst)return {x:{status:"unknown",ranges:[],note:"Première plage absente ou illisible : vérifier."},raw:complete};
+   const endImage=hasSecond?cleanSecond:cleanFirst,endRow=hasSecond?rows[2]:rows[1],votesA=[],votesB=[],details=[];
    const vote=(v,n)=>{if(Number.isFinite(n))v.push(n);};
    if(blockResult?.ranges.length){vote(votesA,blockResult.ranges[0][0]);vote(votesB,blockResult.ranges[0][1]);}
-   vote(votesA,edgeTime(first,"first"));vote(votesB,edgeTime(endRaw,"last"));
-   const numeric="0123456789.:-,hHOIlJ";
-   const readSingle=async image=>{const t=await recognize(image,"7",numeric);return {t,n:timeToken(normalize(t).trim().replace(/^[^0-9OIlJ]+|[^0-9OIlJhH]+$/g,""))};};
-   const readContrast=async row=>recognize(contrastBand(row.image),"7",numeric);
-   const agree=v=>v.length>=2&&v.every(n=>n===v[0]);
-   // Deux lectures concordantes minimum; relire les bandes contrastées
-   // en cas de divergence ou de lecture incomplète.
-   if(!agree(votesA)||!agree(votesB)){
-     const a=await readContrast(rows[1]),b=hasSecond?await readContrast(endRow):a;
-     vote(votesA,edgeTime(a,"first"));vote(votesB,edgeTime(b,"last"));details.push("Contraste : "+a+" / "+b);
-   }
-   if(!agree(votesA)){const r=await readSingle(contrastBand(rows[1].left));vote(votesA,r.n);details.push("Début isolé : "+r.t);}
-   if(!agree(votesB)){const r=await readSingle(contrastBand(endRow.right));vote(votesB,r.n);details.push("Fin isolée : "+r.t);}
+   const first=await recognize(rows[1].image,"7"),second=hasSecond?await recognize(endRow.image,"7"):"";
+   vote(votesA,edgeTime(first,"first"));vote(votesB,edgeTime(hasSecond?second:first,"last"));
+   const readPair=async (label,transform)=>{const a=await recognize(transform(cleanFirst),"7",numeric),b=hasSecond?await recognize(transform(endImage),"7",numeric):a;vote(votesA,edgeTime(a,"first"));vote(votesB,edgeTime(b,"last"));details.push(label+" : "+a+" / "+b);};
+   await readPair("Zoom sans grille + contraste",c=>c);
    const rank=v=>[...new Set(v)].sort((a,b)=>v.filter(n=>n===b).length-v.filter(n=>n===a).length);
+   const agreed=v=>v.length>=2&&v.every(n=>n===v[0]);
+   // Si un doute persiste, confronter le résultat à une binarisation puis
+   // à un négatif. L’inversion n’est jamais seule source de validation.
+   if(!agreed(votesA)||!agreed(votesB))await readPair("Noir et blanc",contrastBand);
+   if(!agreed(votesA)||!agreed(votesB))await readPair("Contraste inversé",c=>inverseBand(contrastBand(c)));
    const best=v=>rank(v)[0]??NaN;
+   // Une majorité forte peut corriger une lecture isolée erronée.
+   // Les égalités et désaccords serrés restent à vérifier.
+   const strong=v=>{const r=rank(v),n=v.filter(x=>x===r[0]).length,m=v.filter(x=>x===r[1]).length;return agreed(v)||n>=3&&n-m>=2;};
    const begin=best(votesA),end=best(votesB);
    let x=endpointsFromUpper(first,second,hasSecond,{begin,end});
-   if(!agree(votesA)||!agree(votesB)){
+   if(!strong(votesA)||!strong(votesB)){
      x.status="unknown";x.note="Horaires à confirmer : "+(rank(votesA).map(clock).join(" / ")||"début illisible")+" → "+(rank(votesB).map(clock).join(" / ")||"fin illisible")+". Seules les lignes du haut sont utilisées.";
-   }else if(x.status==="work")x.note="Deux lectures concordantes minimum. Vérifier les heures sur le document.";
+   }else if(x.status==="work")x.note="Lectures concordantes ou majorité renforcée après zoom. Vérifier les heures sur le document.";
    return {x,raw:"Bloc supérieur : "+complete+"\nCadre supérieur 1 : "+first+"\nCadre supérieur 2 : "+second+"\n"+details.join("\n")};
  }
  // Certaines cases de férié sont situées plus bas. Lire les mots de situation
