@@ -9,7 +9,7 @@
 </style>
 </head>
 <body>
-<header><div><h1>ShiftPilot AI</h1><p>Planning hebdomadaire et organisation des pauses</p></div><small>Version 3.1</small></header>
+<header><div><h1>ShiftPilot AI</h1><p>Planning hebdomadaire et organisation des pauses</p></div><small>Version 3.3</small></header>
 <main>
 <section id="imports"><h2>Importer un planning</h2><p class="muted">PDF numérique ou scanné, JPG, PNG, WebP. Lecture locale dans le navigateur. Les bibliothèques OCR sont téléchargées sur Internet.</p>
 <label for="files">Documents de la même semaine</label><input id="files" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple>
@@ -21,7 +21,7 @@
 <section id="week"><div class="row between"><h2>Ma semaine</h2><span id="headcount" class="pill">0 / 14</span></div><label for="weekDate">Date du lundi</label><input type="date" id="weekDate"><div id="days" class="days"></div><p id="dayInfo" class="muted"></p></section>
 <section id="manual"><h2>Ajouter ou corriger un collaborateur</h2><form id="form"><div class="grid"><div><label for="name">Nom</label><input id="name" required placeholder="Nom du collaborateur"></div><div><label for="dayStatus">Situation du jour</label><select id="dayStatus"><option value="work">Travail</option><option value="rest">Repos</option><option value="holiday">Férié / absence</option><option value="unknown">À vérifier</option></select></div><div><label for="ranges">Plages de travail (séparées par ;)</label><input id="ranges" placeholder="10:00-13:00; 14:00-18:30" value="10:00-18:30"></div><div><label for="lunch">Pause déjeuner</label><select id="lunch"><option value="required">Obligatoire (1 h)</option><option value="none">Aucun déjeuner à planifier</option></select></div></div><div class="row"><button type="submit">Enregistrer pour le jour sélectionné</button></div></form><div id="manualStatus" hidden class="status" role="status"></div></section>
 <section id="team"><div class="row between"><h2>Collaborateurs du jour</h2><button class="danger" id="clear">Effacer la semaine</button></div><div id="staff"></div></section>
-<section id="planning"><h2>Planning des pauses</h2><p class="muted">Déjeuner : 1 h entre 12 h et 15 h, chevauchements autorisés. Break : 20 min, débute entre H-2 et H-1, jamais simultané avec un autre Break ni avec une interruption personnelle.</p><div id="controls" class="row"><button id="generate">Générer le jour</button><button id="generateWeek" class="secondary">Générer la semaine</button><button id="validate" class="secondary" disabled>Valider le jour</button><button id="export" class="secondary" disabled>Exporter CSV</button><button id="print" class="secondary" disabled>Imprimer</button></div><div id="planStatus" class="status" role="status" hidden></div><div id="results"></div></section>
+<section id="planning"><h2>Planning des pauses</h2><p class="muted">Déjeuners : 12–13 h, 13–14 h ou 14–15 h, répartis entre équipes et selon l’heure de début. En cas d’équilibre équivalent, 12 h–13 h est favorisé. Break : 20 minutes, début entre H−2 et H−1, priorité au repas le plus tôt si les horaires le permettent. Aucun Break simultané.</p><div class="status"><strong>Équipes déjeuner</strong><p>Équipe A : Franck, Luc, Ludovic, Saliou (répartition stricte).</p><p>Équipe B : Xavier, Sébastien, Jérôme, Thania, Mathieu, Johan (maximum 2 par créneau).</p><label><input id="allowDoubleA" type="checkbox" checked> Autoriser exceptionnellement deux membres de l’équipe A à 12 h ou à 14 h si les quatre déjeunent (jamais à 13 h). Le choix tient compte des heures de début ; 12 h est favorisé à équilibre et horaires comparables.</label><p class="muted">Vérifie l’équipe attribuée dans la liste des collaborateurs. Les conflits impossibles restent à résoudre.</p></div><div id="controls" class="row"><button id="generate">Générer le jour</button><button id="generateWeek" class="secondary">Générer la semaine</button><button id="validate" class="secondary" disabled>Valider le jour</button><button id="export" class="secondary" disabled>Exporter CSV</button><button id="print" class="secondary" disabled>Imprimer</button></div><div id="planStatus" class="status" role="status" hidden></div><div id="results"></div></section>
 <footer>Les données restent en mémoire dans cet onglet : exporter avant de fermer. Vérifie les plannings et les règles applicables avant de les utiliser. Ne publie pas les PDF nominatifs dans le dépôt GitHub.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -96,20 +96,28 @@ function mondayOK(v){return v&&new Date(v+"T12:00:00").getDay()===1;}
 function invalidate(d){if(d==null)plans=Array(7).fill(null);else plans[d]=null;renderPlan();}
 function renderDays(){$("days").innerHTML=DAYS.map((d,i)=>'<button class="'+(i===currentDay?"active":"")+'" data-day="'+i+'">'+d.slice(0,3)+'<small>'+esc(dateLabel(i)||d.slice(3))+'</small></button>').join("");$("headcount").textContent=team.length+" / "+MAX;$("dayInfo").textContent=DAYS[currentDay]+" "+dateLabel(currentDay)+" · "+team.filter(p=>dayRecord(p,currentDay).status==="work").length+" en service";}
 const statusLabel={work:"Travail",rest:"Repos",holiday:"Férié / absence",unknown:"À vérifier"};
-function renderTeam(){renderDays();$("staff").innerHTML=team.length?team.map((p,i)=>{const a=dayRecord(p,currentDay);return '<div class="person"><div class="row between"><strong>'+esc(p.name)+'</strong><span class="pill">'+statusLabel[a.status]+'</span></div><p>'+esc(a.status==="work"?rangeText(a.ranges):a.note||statusLabel[a.status])+'</p><p class="muted">'+(a.status==="work"?(a.lunch==="required"?"Déjeuner obligatoire":"Sans déjeuner"):"")+'</p><div class="row"><button class="secondary" data-edit="'+i+'">Modifier ce jour</button><button class="danger" data-remove="'+i+'">Supprimer de la semaine</button></div></div>';}).join(""):'<p class="muted">Aucun collaborateur enregistré.</p>';renderPlan();}
+const GROUPS=[["franck","luc","ludovic","saliou"],["xavier","sebastien","jerome","thania","mathieu","johan"]];
+function groupFor(name){const words=key(name||"").split(/[^a-z]+/);const found=GROUPS.map(a=>a.some(n=>words.includes(n)));return found[0]&&!found[1]?"A":found[1]&&!found[0]?"B":"other";}
+function groupOf(p){return ["A","B","other"].includes(p.group)?p.group:groupFor(p.name);}
+const groupLabel={A:"Équipe A",B:"Équipe B",other:"Non attribué"};
+function groupSelect(p,i){return '<label>Équipe déjeuner<select data-group="'+i+'">'+Object.entries(groupLabel).map(([v,n])=>'<option value="'+v+'" '+(v===groupOf(p)?"selected":"")+'>'+n+'</option>').join("")+'</select></label>';}
+
+function renderTeam(){renderDays();$("staff").innerHTML=team.length?team.map((p,i)=>{const a=dayRecord(p,currentDay);return '<div class="person"><div class="row between"><strong>'+esc(p.name)+'</strong><span class="pill">'+statusLabel[a.status]+'</span></div><p>'+esc(a.status==="work"?rangeText(a.ranges):a.note||statusLabel[a.status])+'</p><p class="muted">'+(a.status==="work"?(a.lunch==="required"?"Déjeuner obligatoire":"Sans déjeuner"):"")+'</p>'+groupSelect(p,i)+'<div class="row"><button class="secondary" data-edit="'+i+'">Modifier ce jour</button><button class="danger" data-remove="'+i+'">Supprimer de la semaine</button></div></div>';}).join(""):'<p class="muted">Aucun collaborateur enregistré.</p>';renderPlan();}
 $("days").onclick=e=>{const b=e.target.closest("[data-day]");if(b){currentDay=+b.dataset.day;renderTeam();}};
 $("weekDate").onchange=()=>{if(team.length&&importedWeek&&$("weekDate").value!==importedWeek){alert("Efface la semaine avant de modifier sa date.");$("weekDate").value=importedWeek;return;}if($("weekDate").value&&!mondayOK($("weekDate").value)){alert("Choisis un lundi.");$("weekDate").value="";}invalidate();renderDays();};
 $("dayStatus").onchange=()=>{$("ranges").disabled=$("dayStatus").value!=="work";$("lunch").disabled=$("dayStatus").value!=="work";};
-$("form").onsubmit=e=>{e.preventDefault();const name=$("name").value.trim(),st=$("dayStatus").value,rs=st==="work"?parseManual($("ranges").value):[];if(!name||!rs){status("manualStatus","Nom ou horaires incorrects. Format : 10:00-13:00; 14:00-18:30.","error");return;}let p=team.find(p=>key(p.name)===key(name));if(!p){if(team.length>=MAX){status("manualStatus","Maximum 14 collaborateurs.","error");return;}p={name,days:Array.from({length:7},blank)};team.push(p);}p.days[currentDay]={status:st,ranges:rs,lunch:$("lunch").value,note:""};if($("weekDate").value)importedWeek=$("weekDate").value;invalidate(currentDay);renderTeam();status("manualStatus","Enregistré pour "+DAYS[currentDay]+".","success");$("name").value="";};
+$("form").onsubmit=e=>{e.preventDefault();const name=$("name").value.trim(),st=$("dayStatus").value,rs=st==="work"?parseManual($("ranges").value):[];if(!name||!rs){status("manualStatus","Nom ou horaires incorrects. Format : 10:00-13:00; 14:00-18:30.","error");return;}let p=team.find(p=>key(p.name)===key(name));if(!p){if(team.length>=MAX){status("manualStatus","Maximum 14 collaborateurs.","error");return;}p={name,group:groupFor(name),days:Array.from({length:7},blank)};team.push(p);}p.days[currentDay]={status:st,ranges:rs,lunch:$("lunch").value,note:""};if($("weekDate").value)importedWeek=$("weekDate").value;invalidate(currentDay);renderTeam();status("manualStatus","Enregistré pour "+DAYS[currentDay]+".","success");$("name").value="";};
 $("staff").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.edit!==undefined){const p=team[+b.dataset.edit],d=dayRecord(p,currentDay);$("name").value=p.name;$("dayStatus").value=d.status;$("ranges").value=rangeText(d.ranges);$("lunch").value=d.lunch;$("dayStatus").onchange();$("manual").scrollIntoView({behavior:"smooth"});}if(b.dataset.remove!==undefined&&confirm("Supprimer ce collaborateur de toute la semaine ?")){team.splice(+b.dataset.remove,1);invalidate();renderTeam();}};
+$("staff").onchange=e=>{const i=e.target.dataset.group;if(i===undefined||!team[+i])return;team[+i].group=e.target.value;invalidate();renderTeam();};
+$("allowDoubleA").onchange=()=>{invalidate();};
 $("clear").onclick=()=>{if(confirm("Effacer tous les collaborateurs de la semaine ?")){team=[];importedWeek="";invalidate();renderTeam();}};
 function canvas(w,h){let c=document.createElement("canvas");c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
 function rotate(c,angle){if(!angle)return c;const out=canvas(angle%180?c.height:c.width,angle%180?c.width:c.height),ctx=out.getContext("2d");ctx.translate(out.width/2,out.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(c,-c.width/2,-c.height/2);return out;}
 function geometry(c){const scale=Math.min(1,1684/c.width),v=canvas(c.width*scale,c.height*scale);v.getContext("2d").drawImage(c,0,0,v.width,v.height);const data=v.getContext("2d").getImageData(0,0,v.width,v.height);return detectGeometry(data.data,v.width,v.height);}
-function crop(c,g,x1,x2,y1,y2,clean=true){const kx=c.width/g.w,ky=c.height/g.h,margin=3,xx=x1+margin,ww=Math.max(8,x2-x1-2*margin),hh=Math.max(8,y2-y1-2*margin);const factor=Math.max(1,Math.min(3,500/(ww*kx)));const out=canvas(ww*kx*factor,hh*ky*factor);const ctx=out.getContext("2d",{willReadFrequently:true});ctx.fillStyle="#fff";ctx.fillRect(0,0,out.width,out.height);ctx.setTransform(factor, -g.s*ky/kx*factor,0,factor,-xx*kx*factor,-(y1+margin+g.s*(xx-g.xc))*ky*factor+g.s*ky/kx*factor*xx*kx);ctx.drawImage(c,0,0);ctx.resetTransform();
+function crop(c,g,x1,x2,y1,y2,clean=true){const kx=c.width/g.w,ky=c.height/g.h,margin=3,xx=x1+margin,ww=Math.max(8,x2-x1-2*margin),hh=Math.max(8,y2-y1-2*margin);const factor=Math.max(1,Math.min(3,650/(ww*kx)));const out=canvas(ww*kx*factor,hh*ky*factor);const ctx=out.getContext("2d",{willReadFrequently:true});ctx.fillStyle="#fff";ctx.fillRect(0,0,out.width,out.height);ctx.setTransform(factor, -g.s*ky/kx*factor,0,factor,-xx*kx*factor,-(y1+margin+g.s*(xx-g.xc))*ky*factor+g.s*ky/kx*factor*xx*kx);ctx.drawImage(c,0,0);ctx.resetTransform();
  const data=ctx.getImageData(0,0,out.width,out.height),p=data.data,w=out.width,h=out.height;let blue=0,yellow=0;for(let i=0;i<p.length;i+=4){let r=p[i],g=p[i+1],b=p[i+2];if(b>r+22&&g>r+12&&b>100)blue++;if(r>185&&g>180&&b<130&&b+70<Math.min(r,g))yellow++;}
  const thumb=out.toDataURL("image/jpeg",.80);
- // 3.1 — modèle de la feuille : 3 cadres supérieurs seulement (libellé, plage 1, plage 2).
+ // Modèle de la feuille : 3 cadres supérieurs seulement (libellé, plage 1, plage 2).
  // Leur hauteur est proportionnelle à la largeur de la colonne.
  // Ne jamais élargir le cadrage vers les répétitions sous parenthèses.
  const upperRows=[];
@@ -134,7 +142,7 @@ function crop(c,g,x1,x2,y1,y2,clean=true){const kx=c.width/g.w,ky=c.height/g.h,m
    }
    bc.putImageData(img,18,18);
    const part=(l,r)=>{const a=Math.round(w*l),b=Math.round(w*r),part=canvas(b-a+28,bh+28),pc=part.getContext("2d");pc.fillStyle="#fff";pc.fillRect(0,0,part.width,part.height);pc.drawImage(band,18+a-left,18,b-a,bh,14,14,b-a,bh);return part;};
-   upperRows.push({image:band, left:part(.20,.50), right:part(.50,.80),ink:darkCount/(bw*bh),top:top/w,bottom:bottom/w});
+   upperRows.push({image:band, left:part(.12,.51), right:part(.49,.88),ink:darkCount/(bw*bh),top:top/w,bottom:bottom/w});
  }
  return {thumb,upperRows,upperThumb,colors:{blue:blue/(w*h),yellow:yellow/(w*h)}};
 }
@@ -153,7 +161,7 @@ async function orient(base){const forced=$("rotation").value;if(forced!=="auto")
 }
 function pdfWords(content,viewport){return content.items.filter(i=>i.str&&i.transform).map(i=>{const p=viewport.convertToViewportPoint(i.transform[4],i.transform[5]);return {text:i.str,x:p[0],y:p[1]};});}
 function digitalCrop(words,c,g,x1,x2,y1,y2){if(!words||!words.length)return "";const sx=g.w/c.width,sy=g.h/c.height;const list=words.map(p=>({text:p.text,x:p.x*sx,y:p.y*sy})).filter(p=>p.x>=x1&&p.x<x2&&p.y-g.s*(p.x-g.xc)>=y1&&p.y-g.s*(p.x-g.xc)<y2).sort((a,b)=>a.y-b.y||a.x-b.x);let lines=[];for(let p of list){let last=lines.at(-1);if(!last||Math.abs(last.y-p.y)>7)lines.push({y:p.y,items:[p]});else last.items.push(p);}return lines.map(l=>l.items.sort((a,b)=>a.x-b.x).map(p=>p.text).join(" ")).join("\n");}
-function imageFromFile(f){return new Promise((resolve,reject)=>{let u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const scale=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight)),c=canvas(im.naturalWidth*scale,im.naturalHeight*scale);c.getContext("2d").drawImage(im,0,0,c.width,c.height);resolve(c);}finally{URL.revokeObjectURL(u);}};im.onerror=()=>{URL.revokeObjectURL(u);reject(Error("Image illisible : "+f.name));};im.src=u;});}
+function imageFromFile(f){return new Promise((resolve,reject)=>{let u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const scale=Math.min(1,3400/Math.max(im.naturalWidth,im.naturalHeight)),c=canvas(im.naturalWidth*scale,im.naturalHeight*scale);c.getContext("2d").drawImage(im,0,0,c.width,c.height);resolve(c);}finally{URL.revokeObjectURL(u);}};im.onerror=()=>{URL.revokeObjectURL(u);reject(Error("Image illisible : "+f.name));};im.src=u;});}
 function pageThumb(c){const t=canvas(Math.min(1000,c.width),Math.min(1000,c.width)*c.height/c.width);t.getContext("2d").drawImage(c,0,0,t.width,t.height);return t.toDataURL("image/jpeg",.65);}
 // Parse the two visible lines separately. Intermediate hours can help check OCR,
 // but are never imported or used for scheduling.
@@ -172,6 +180,18 @@ function endpointsFromUpper(first,second,hasSecond,override={}){
  const ranges=[[begin,end]];
  return {status:begin%5===0&&end%5===0?"work":"unknown",ranges,note:begin%5===0&&end%5===0?"Début et fin uniquement. Déjeuner à vérifier.":"Minutes inhabituelles : vérifier."};
 }
+// Variante de contraste indépendante, sans modifier la géométrie des bandes.
+function contrastBand(src){
+ const out=canvas(src.width,src.height),ctx=out.getContext("2d",{willReadFrequently:true});ctx.drawImage(src,0,0);
+ const d=ctx.getImageData(0,0,out.width,out.height),p=d.data,hist=new Uint32Array(256);
+ for(let i=0;i<p.length;i+=4){const g=Math.round(.299*p[i]+.587*p[i+1]+.114*p[i+2]);hist[g]++;}
+ let count=0,total=p.length/4,sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+ let left=0,score=-1,threshold=165;
+ for(let i=0;i<255;i++){count+=hist[i];left+=i*hist[i];if(!count||count===total)continue;const delta=left/count-(sum-left)/(total-count),v=count*(total-count)*delta*delta;if(v>score){score=v;threshold=i;}}
+ threshold=Math.max(110,Math.min(195,threshold+12));
+ for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];p[i]=p[i+1]=p[i+2]=g<threshold?0:255;p[i+3]=255;}
+ ctx.putImageData(d,0,0);return out;
+}
 async function readUpperCell(cell){
  const rows=cell.upperRows;
  // La couleur est un indice de situation, pas une source horaire.
@@ -189,21 +209,30 @@ async function readUpperCell(cell){
  if(hasFirst||hasSecond){
    if(!hasFirst)return {x:{status:"unknown",ranges:[],note:"Première plage absente ou illisible : vérifier."},raw:second};
    const endRow=hasSecond?rows[2]:rows[1],endRaw=hasSecond?second:first;
-   let begin=edgeTime(first,"first"),end=edgeTime(endRaw,"last"),subA="",subB="";
-   // Si une extrémité est illisible, relire seulement sa moitié de cadre.
-   const readSingle=async (image)=>{const text=await recognize(image,"7","0123456789.:-,hHOIlJ");let clean=normalize(text).trim().replace(/^[^0-9OIlJ]+|[^0-9OIlJhH]+$/g,"");return {text,value:timeToken(clean)};};
-   if(!Number.isFinite(begin)){const r=await readSingle(rows[1].left);begin=r.value;subA=r.text;}
-   if(!Number.isFinite(end)){const r=await readSingle(endRow.right);end=r.value;subB=r.text;}
-   let x=endpointsFromUpper(first,second,hasSecond,{begin,end});
-   if(blockResult&&blockResult.ranges.length){
-     if(!x.ranges.length){x={...blockResult,note:"Bloc supérieur reconnu, seconde lecture incomplète : vérifier la proposition."};}
-     else if(JSON.stringify(x.ranges)!==JSON.stringify(blockResult.ranges)){
-       x={...blockResult,status:"unknown",note:"Deux lectures des extrémités différentes : confirmer les bonnes heures."};
-     }
+   const votesA=[],votesB=[],details=[];
+   const vote=(v,n)=>{if(Number.isFinite(n))v.push(n);};
+   if(blockResult?.ranges.length){vote(votesA,blockResult.ranges[0][0]);vote(votesB,blockResult.ranges[0][1]);}
+   vote(votesA,edgeTime(first,"first"));vote(votesB,edgeTime(endRaw,"last"));
+   const numeric="0123456789.:-,hHOIlJ";
+   const readSingle=async image=>{const t=await recognize(image,"7",numeric);return {t,n:timeToken(normalize(t).trim().replace(/^[^0-9OIlJ]+|[^0-9OIlJhH]+$/g,""))};};
+   const readContrast=async row=>recognize(contrastBand(row.image),"7",numeric);
+   const agree=v=>v.length>=2&&v.every(n=>n===v[0]);
+   // Deux lectures concordantes minimum; relire les bandes contrastées
+   // en cas de divergence ou de lecture incomplète.
+   if(!agree(votesA)||!agree(votesB)){
+     const a=await readContrast(rows[1]),b=hasSecond?await readContrast(endRow):a;
+     vote(votesA,edgeTime(a,"first"));vote(votesB,edgeTime(b,"last"));details.push("Contraste : "+a+" / "+b);
    }
-
-   if(x.status==="work"&&(!blockResult&&(subA||subB||!pairs(first).length||hasSecond&&!pairs(second).length))){x.status="unknown";x.note="Vérifier la lecture ciblée du début ou de la fin.";}
-   return {x,raw:"Bloc supérieur : "+complete+"\nCadre supérieur 1 : "+first+"\nCadre supérieur 2 : "+second+(subA||subB?"\nExtrémités : "+subA+" / "+subB:"")};
+   if(!agree(votesA)){const r=await readSingle(contrastBand(rows[1].left));vote(votesA,r.n);details.push("Début isolé : "+r.t);}
+   if(!agree(votesB)){const r=await readSingle(contrastBand(endRow.right));vote(votesB,r.n);details.push("Fin isolée : "+r.t);}
+   const rank=v=>[...new Set(v)].sort((a,b)=>v.filter(n=>n===b).length-v.filter(n=>n===a).length);
+   const best=v=>rank(v)[0]??NaN;
+   const begin=best(votesA),end=best(votesB);
+   let x=endpointsFromUpper(first,second,hasSecond,{begin,end});
+   if(!agree(votesA)||!agree(votesB)){
+     x.status="unknown";x.note="Horaires à confirmer : "+(rank(votesA).map(clock).join(" / ")||"début illisible")+" → "+(rank(votesB).map(clock).join(" / ")||"fin illisible")+". Seules les lignes du haut sont utilisées.";
+   }else if(x.status==="work")x.note="Deux lectures concordantes minimum. Vérifier les heures sur le document.";
+   return {x,raw:"Bloc supérieur : "+complete+"\nCadre supérieur 1 : "+first+"\nCadre supérieur 2 : "+second+"\n"+details.join("\n")};
  }
  // Certaines cases de férié sont situées plus bas. Lire les mots de situation
  // uniquement; aucun horaire de cette lecture n’est transmis au calcul.
@@ -245,7 +274,7 @@ async function analyzeFiles(){
  if(busy)return;let files=Array.from($("files").files||[]);if(!files.length){status("ocrStatus","Sélectionne un PDF ou une image.","warning");return;}
  if(files.some(f=>!(/\.(pdf|jpe?g|png|webp)$/i.test(f.name)||/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type)))){status("ocrStatus","Format non pris en charge.","error");return;}
  busy=true;stop=false;candidates=[];diagnostics=[];inferredWeek="";mixedWeek=false;$("review").hidden=true;$("diagnostic").hidden=true;$("analyze").disabled=true;$("cancel").disabled=false;$("progress").hidden=false;
- try{for(let f of files){if(stop)break;status("ocrStatus","Ouverture : "+f.name);if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){if(!window.pdfjsLib)throw Error("PDF.js non chargé.");pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;try{for(let n=1;n<=pdf.numPages;n++){if(stop)break;let page=await pdf.getPage(n);const init=page.getViewport({scale:1}),v=page.getViewport({scale:Math.min(3,2600/Math.max(init.width,init.height))}),c=canvas(v.width,v.height);await page.render({canvasContext:c.getContext("2d"),viewport:v}).promise;const content=await page.getTextContent();await processPage(c,f.name+" · page "+n,page,content);page.cleanup();c.width=c.height=1;}}finally{await pdf.destroy();}}else await processPage(await imageFromFile(f),f.name);}
+ try{for(let f of files){if(stop)break;status("ocrStatus","Ouverture : "+f.name);if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){if(!window.pdfjsLib)throw Error("PDF.js non chargé.");pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;try{for(let n=1;n<=pdf.numPages;n++){if(stop)break;let page=await pdf.getPage(n);const init=page.getViewport({scale:1}),v=page.getViewport({scale:Math.min(4,3400/Math.max(init.width,init.height))}),c=canvas(v.width,v.height);await page.render({canvasContext:c.getContext("2d"),viewport:v}).promise;const content=await page.getTextContent();await processPage(c,f.name+" · page "+n,page,content);page.cleanup();c.width=c.height=1;}}finally{await pdf.destroy();}}else await processPage(await imageFromFile(f),f.name);}
  status("ocrStatus",candidates.length+" ligne(s) détectée(s). Vérifie les noms, jours et plages avant import."+(mixedWeek?" Plusieurs semaines détectées : import bloqué.":""),candidates.length&&!mixedWeek?"success":"warning");
  }catch(e){status("ocrStatus",(e.message||"Erreur OCR")+". Les résultats déjà obtenus sont conservés.","warning");}finally{if(worker){try{await worker.terminate();}catch(e){}worker=null;}busy=false;$("analyze").disabled=false;$("cancel").disabled=true;$("progress").hidden=true;renderReview();}
 }
@@ -261,40 +290,119 @@ $("discard").onclick=()=>{candidates=[];$("review").hidden=true;};
 $("import").onclick=()=>{if(mixedWeek){status("ocrStatus","Plusieurs semaines détectées : analyse-les séparément.","error");return;}
  const date=$("weekDate").value;if(inferredWeek&&date&&date!==inferredWeek||inferredWeek&&importedWeek&&importedWeek!==inferredWeek){status("ocrStatus","Le document ne correspond pas à la semaine active. Efface la semaine ou utilise le bon lundi.","error");return;}
  let selected=[],names=new Set(),existing=new Set(team.map(p=>key(p.name)));
- for(let i=0;i<candidates.length;i++){if(!document.querySelector('[data-select="'+i+'"]').checked)continue;if(!document.querySelector('[data-confirm="'+i+'"]').checked){status("ocrStatus","Confirme la vérification de chaque collaborateur sélectionné.","warning");return;}const p=candidates[i],name=document.querySelector('[data-name="'+i+'"]').value.trim();if(!name){status("ocrStatus","Un nom est manquant.","error");return;}if(names.has(key(name))){status("ocrStatus","Nom répété dans les lignes sélectionnées : "+name+". Décoche le doublon ou corrige le nom.","error");return;}names.add(key(name));existing.add(key(name));let days=[];for(let d=0;d<7;d++){const get=f=>document.querySelector('[data-r="'+i+'"][data-d="'+d+'"][data-field="'+f+'"]').value,st=get("status"),rs=st==="work"?parseManual(get("ranges")):[];if(!rs){status("ocrStatus",name+" · "+DAYS[d]+" : plages invalides.","error");return;}days.push({status:st,ranges:st==="unknown"?(parseManual(get("ranges"))||[]):rs,lunch:get("lunch"),note:st==="unknown"?"Situation non confirmée — vérifier "+get("ranges"):""});}selected.push({name,days});}
+ for(let i=0;i<candidates.length;i++){if(!document.querySelector('[data-select="'+i+'"]').checked)continue;if(!document.querySelector('[data-confirm="'+i+'"]').checked){status("ocrStatus","Confirme la vérification de chaque collaborateur sélectionné.","warning");return;}const p=candidates[i],name=document.querySelector('[data-name="'+i+'"]').value.trim();if(!name){status("ocrStatus","Un nom est manquant.","error");return;}if(names.has(key(name))){status("ocrStatus","Nom répété dans les lignes sélectionnées : "+name+". Décoche le doublon ou corrige le nom.","error");return;}names.add(key(name));existing.add(key(name));let days=[];for(let d=0;d<7;d++){const get=f=>document.querySelector('[data-r="'+i+'"][data-d="'+d+'"][data-field="'+f+'"]').value,st=get("status"),rs=st==="work"?parseManual(get("ranges")):[];if(!rs){status("ocrStatus",name+" · "+DAYS[d]+" : plages invalides.","error");return;}days.push({status:st,ranges:st==="unknown"?(parseManual(get("ranges"))||[]):rs,lunch:get("lunch"),note:st==="unknown"?"Situation non confirmée — vérifier "+get("ranges"):""});}selected.push({name,group:groupFor(name),days});}
  if(!selected.length){status("ocrStatus","Aucune ligne sélectionnée.","warning");return;}if(existing.size>MAX){status("ocrStatus","Plus de 14 collaborateurs uniques. Décoche les lignes hors équipe.","error");return;}
  if(!confirm("Confirmer l'import de "+selected.length+" collaborateur(s) ? Les informations de ces noms seront mises à jour pour les jours renseignés."))return;
  for(let p of selected){let old=team.find(x=>key(x.name)===key(p.name));if(!old)team.push(p);else p.days.forEach((v,i)=>{if($("format").value==="weekly"||i===currentDay)old.days[i]=v;});}
  importedWeek=inferredWeek||date||importedWeek;candidates=[];$("review").hidden=true;invalidate();renderTeam();status("ocrStatus",selected.length+" collaborateur(s) importé(s).","success");};
+const MEAL_SLOTS=[720,780,840];
 function lunchChoices(rs,lunch){
  if(lunch==="none")return [{range:null,existing:false}];let out=[];
- // Une interruption déjà présente peut tenir lieu de repas ; ne pas la déduire deux fois.
- for(let i=1;i<rs.length;i++){const a=Math.max(720,rs[i-1][1]),b=Math.min(900,rs[i][0]);if(b-a>=60)out.push({range:[a,a+60],existing:true});}
- if(out.length)return out;
- for(let a=720;a<=840;a+=5)if(inShift([a,a+60],rs))out.push({range:[a,a+60],existing:false});
+ for(const a of MEAL_SLOTS){const r=[a,a+60];const existing=rs.some((v,i)=>i<rs.length-1&&v[1]<=a&&rs[i+1][0]>=a+60);if(existing||inShift(r,rs))out.push({range:r,existing});}
  return out;
 }
 function breakChoices(rs){const end=rs.at(-1)[1],out=[];for(let t=Math.max(0,end-120);t<=end-60;t++){const r=[t,t+20];if(inShift(r,rs))out.push(r);}return out;}
-function solve(list){
- const entries=list.map(p=>{const lunches=lunchChoices(p.ranges,p.lunch),fallback=lunches[0]||{range:null,existing:false},br=breakChoices(p.ranges);const options=br.map(r=>({r,l:lunches.find(l=>!l.range||!overlap(r,l.range))})).filter(x=>x.l||!lunches.length).map(x=>({...x,l:x.l||fallback}));return {...p,lunches,fallback,options,meal:fallback.range,existing:fallback.existing,br:null};});
- // DP par sous-ensemble : garder la fin la plus précoce pour chaque ensemble de Breaks.
- const n=entries.length,N=1<<n,finish=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),choice=new Int16Array(N).fill(-1),who=new Int16Array(N).fill(-1);finish[0]=0;let best=0,bestCount=0;const count=m=>{let k=0;while(m){m&=m-1;k++;}return k;};
- for(let m=0;m<N;m++){if(!Number.isFinite(finish[m]))continue;const k=count(m);if(k>bestCount||k===bestCount&&finish[m]<finish[best]){best=m;bestCount=k;}
- for(let i=0;i<n;i++){if(m&(1<<i))continue;const opts=entries[i].options,j=opts.findIndex(v=>v.r[0]>=finish[m]);if(j<0)continue;const next=m|(1<<i),end=opts[j].r[1];if(end<finish[next]){finish[next]=end;prev[next]=m;choice[next]=j;who[next]=i;}}}
- for(let m=best;m;m=prev[m]){const e=entries[who[m]],o=e.options[choice[m]];e.br=o.r;e.meal=o.l.range;e.existing=o.l.existing;}
- return entries.map(({lunches,fallback,options,...e})=>e);
+function cmpScore(a,b){for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]-b[i];}return 0;}
+function lunchCapacity(entries,allowDoubleA){return {A:allowDoubleA&&entries.filter(e=>e.group==="A"&&e.lunch==="required").length===4?2:1,B:2,other:MAX};}
+function lunchSlotCapacity(caps,group,t){return group==="A"&&t===780?1:caps[group];}
+function assignLunches(entries,allowDoubleA){
+ // Tri stable par début de service. Les créneaux les plus tôt ont priorité
+ // à score égal, après les contraintes de capacité et de répartition.
+ const lunchers=entries.filter(e=>e.lunch==="required").sort((a,b)=>a.ranges[0][0]-b.ranges[0][0]||key(a.name).localeCompare(key(b.name)));
+ const caps=lunchCapacity(entries,allowDoubleA),counts=Array(9).fill(0),idx={A:0,B:3,other:6},memo=new Map();
+ const choices=lunchers.map(e=>{let b=breakChoices(e.ranges);return lunchChoices(e.ranges,e.lunch).map(o=>({...o,i:MEAL_SLOTS.indexOf(o.range[0]),bad:b.some(r=>!overlap(r,o.range))?0:1}));});
+ const sq=a=>a.reduce((s,n)=>s+n*n,0);
+ function visit(i){
+  const k=i+"|"+counts.join(",");if(memo.has(k))return memo.get(k);
+  if(i===lunchers.length){const a=counts.slice(0,3),b=counts.slice(3,6),tot=a.map((v,j)=>v+b[j]+counts[j+6]);let n=tot.reduce((s,v)=>s+v,0);
+   return {score:[lunchers.length-n,0,sq(a),sq(tot),sq(b),0,-tot[0],-tot[1]],assign:[]};
+  }
+  const e=lunchers[i],offset=idx[e.group];let best=null;
+  for(const opt of [...choices[i],{range:null,existing:false,i:-1,bad:0}]){
+   if(opt.i>=0&&counts[offset+opt.i]>=lunchSlotCapacity(caps,e.group,MEAL_SLOTS[opt.i]))continue;
+   if(e.group==="A"&&opt.i>=0&&counts[opt.i]===1&&counts.slice(0,3).some((n,j)=>j!==opt.i&&n>=2))continue;
+   if(opt.i>=0)counts[offset+opt.i]++;
+   const tail=visit(i+1);if(opt.i>=0)counts[offset+opt.i]--;
+   const score=tail.score.slice();score[1]+=opt.bad;
+   // Pour l’équipe A, viser environ 2 h après le début du service en
+   // préférence souple, uniquement lorsque le double départ est possible.
+   // Le créneau de 12 h reste favorisé à score égal.
+   if(caps.A===2&&e.group==="A"&&opt.range)score[5]+=Math.abs(opt.range[0]-e.ranges[0][0]-120);
+   const candidate={score,assign:[opt,...tail.assign]};
+   if(!best||cmpScore(score,best.score)<0)best=candidate;
+  }
+  memo.set(k,best);return best;
+ }
+ const result=visit(0);
+ lunchers.forEach((e,i)=>{const a=result.assign[i];e.meal=a.range;e.existing=a.existing;});
+ return entries;
 }
-function getDayList(d){return team.flatMap(p=>{let a=dayRecord(p,d);return a.status==="work"?[{name:p.name,...a}]:[];});}
-function generate(d){plans[d]={entries:solve(getDayList(d)),approved:false};}
+function breakPriority(a,b){
+ return (a.meal?.[0]??1440)-(b.meal?.[0]??1440)||a.ranges[0][0]-b.ranges[0][0]||key(a.name).localeCompare(key(b.name));
+}
+function assignBreaks(entries){
+ // Latest-start DP : caractérise exactement les sous-ensembles réalisables.
+ // Parmi les solutions de même couverture, priorité à la personne partie
+ // déjeuner le plus tôt. Une inversion est admise si son créneau H-2/H-1
+ // rend cet ordre impossible sans perdre un Break.
+ const order=entries.slice().sort(breakPriority),n=order.length,N=1<<n,opts=order.map(e=>breakChoices(e.ranges).filter(r=>!e.meal||!overlap(r,e.meal)));
+ const latest=new Int32Array(N).fill(-1);latest[0]=1440;let best=0,bestCount=0,bestPriority=0;
+ const bits=m=>{let c=0;while(m){m&=m-1;c++;}return c;};
+ const priority=m=>{let k=0;for(let i=0;i<n;i++)if(m&(1<<i))k+=1<<(n-1-i);return k;};
+ for(let m=1;m<N;m++){
+  let t=-1;
+  for(let i=0;i<n;i++)if(m&(1<<i)){
+   const tail=latest[m^(1<<i)];if(tail<0)continue;
+   const o=opts[i];for(let j=o.length-1;j>=0;j--)if(o[j][1]<=tail){t=Math.max(t,o[j][0]);break;}
+  }
+  latest[m]=t;if(t<0)continue;
+  const c=bits(m),p=priority(m);if(c>bestCount||c===bestCount&&p>bestPriority){best=m;bestCount=c;bestPriority=p;}
+ }
+ let now=0,m=best;
+ while(m){let found=false;
+  for(let i=0;i<n;i++)if(m&(1<<i)){
+   const rest=m^(1<<i),tail=latest[rest];if(tail<0)continue;
+   const r=opts[i].find(v=>v[0]>=now&&v[1]<=tail);if(!r)continue;
+   order[i].br=r;now=r[1];m=rest;found=true;break;
+  }
+  if(!found)break;
+ }
+ return entries;
+}
+function solve(list,allowDoubleA=true){
+ const entries=list.map(p=>({...p,group:groupOf(p),meal:null,existing:false,br:null}));
+ assignLunches(entries,allowDoubleA);assignBreaks(entries);return entries;
+}
+function getDayList(d){return team.flatMap(p=>{let a=dayRecord(p,d);return a.status==="work"?[{name:p.name,group:groupOf(p),...a}]:[];});}
+function generate(d){plans[d]={entries:solve(getDayList(d),$("allowDoubleA").checked),allowDoubleA:$("allowDoubleA").checked,approved:false};}
 function issuesFor(plan,d){
  let issues=[];for(const p of team){if(dayRecord(p,d).status==="unknown")issues.push(p.name+" : situation à vérifier.");}
  for(const p of plan.entries){
   if(p.lunch==="required"&&!p.meal)issues.push(p.name+" : déjeuner non planifié.");
-  if(p.meal){let m=p.meal,inside=inShift(m,p.ranges),gap=p.ranges.some((r,i)=>i<p.ranges.length-1&&r[1]<=m[0]&&p.ranges[i+1][0]>=m[1]);if(m[0]<720||m[1]>900||m[1]-m[0]!==60||(!inside&&!gap)||p.lunch==="none")issues.push(p.name+" : déjeuner incompatible.");}
+  if(p.meal){let m=p.meal,inside=inShift(m,p.ranges),gap=p.ranges.some((r,i)=>i<p.ranges.length-1&&r[1]<=m[0]&&p.ranges[i+1][0]>=m[1]);if(!MEAL_SLOTS.includes(m[0])||m[1]-m[0]!==60||(!inside&&!gap)||p.lunch==="none")issues.push(p.name+" : déjeuner incompatible.");}
   if(!p.br)issues.push(p.name+" : Break non planifié.");else{let e=p.ranges.at(-1)[1],b=p.br;if(b[0]<e-120||b[0]>e-60||b[1]-b[0]!==20||!inShift(b,p.ranges)||p.meal&&overlap(b,p.meal))issues.push(p.name+" : Break hors contraintes.");}
+ }
+ const caps=lunchCapacity(plan.entries,plan.allowDoubleA);
+ if(MEAL_SLOTS.filter(t=>plan.entries.filter(e=>e.group==="A"&&e.meal?.[0]===t).length>1).length>1)issues.push("Équipe A : un seul créneau double exceptionnel autorisé.");
+ for(const group of ["A","B"])for(const t of MEAL_SLOTS){
+  const count=plan.entries.filter(e=>e.group===group&&e.meal?.[0]===t).length;
+  const cap=lunchSlotCapacity(caps,group,t);
+  if(count>cap)issues.push(groupLabel[group]+" : "+count+" déjeuners à "+clock(t)+" (maximum "+cap+").");
  }
  for(let i=0;i<plan.entries.length;i++)for(let j=i+1;j<plan.entries.length;j++){let a=plan.entries[i],b=plan.entries[j];if(a.br&&b.br&&overlap(a.br,b.br))issues.push(a.name+" et "+b.name+" : Breaks simultanés.");}
  return issues;
+}
+function mealSummary(entries){
+ const groups=["A","B","other"];
+ return '<div class="tablewrap"><table><thead><tr><th>Déjeuner</th>'+groups.map(g=>'<th>'+groupLabel[g]+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+MEAL_SLOTS.map(t=>{const e=entries.filter(p=>p.meal?.[0]===t);return '<tr><td>'+clock(t)+'–'+clock(t+60)+'</td>'+groups.map(g=>'<td>'+e.filter(p=>p.group===g).length+'</td>').join("")+'<td><strong>'+e.length+'</strong></td></tr>';}).join("")+'</tbody></table></div>';
+}
+function priorityNotes(entries){
+ let out=[];
+ for(const a of entries)for(const b of entries){
+  if(a.meal&&b.meal&&a.ranges[0][0]<b.ranges[0][0]&&a.meal[0]>b.meal[0])out.push(a.name+" déjeune après "+b.name+" malgré un début plus tôt.");
+  if(a.br&&b.br&&a.br[0]>b.br[0]&&((a.meal?.[0]??1440)<(b.meal?.[0]??1440)||(a.meal?.[0]??1440)===(b.meal?.[0]??1440)&&a.ranges[0][0]<b.ranges[0][0]))out.push(a.name+" prend son Break après "+b.name+" malgré sa priorité.");
+ }
+ return [...new Set(out)];
 }
 function worked(p){return Math.max(0,p.ranges.reduce((n,r)=>n+r[1]-r[0],0)-(p.meal&&!p.existing?60:0)-(p.br?20:0));}
 function renderPlan(){
@@ -302,7 +410,7 @@ function renderPlan(){
  let issues=issuesFor(p,currentDay);if(issues.length)p.approved=false;
  status("planStatus",p.approved?"Planning validé.":issues.length?"Planning à compléter :\n"+issues.join("\n"):"Proposition sans conflit détecté. Vérifie puis valide.",p.approved?"success":issues.length?"warning":"");$("validate").disabled=!!issues.length||p.approved;
  const roles=team.filter(x=>dayRecord(x,currentDay).status!=="work").map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(statusLabel[dayRecord(p,currentDay).status])+'</td></tr>').join("");
- $("results").innerHTML='<h3>'+DAYS[currentDay]+" "+esc(dateLabel(currentDay))+'</h3>'+p.entries.map((e,i)=>'<div class="person plan"><div class="row between"><strong>'+esc(e.name)+'</strong><span class="pill">'+duration(worked(e))+' estimés</span></div><p>Travail : '+esc(rangeText(e.ranges))+'</p><div class="grid"><div><label>Déjeuner '+(e.existing?"(interruption existante)":"")+'</label>'+(e.lunch==="none"?"Aucun":'<input type="time" data-meal="'+i+'" value="'+clock(e.meal?.[0])+'"><p class="muted">'+esc(fmt(e.meal))+'</p>')+'</div><div><label>Break (début)</label><input type="time" data-break="'+i+'" value="'+clock(e.br?.[0])+'"><p class="muted">'+esc(fmt(e.br))+'</p></div></div></div>').join("")+(roles?'<div class="tablewrap"><table><thead><tr><th>Collaborateur</th><th>Situation</th></tr></thead><tbody>'+roles+'</tbody></table></div>':"")+'<h3>État de la semaine</h3><div class="tablewrap"><table><thead><tr><th>Jour</th><th>État</th></tr></thead><tbody>'+DAYS.map((d,i)=>'<tr><td>'+d+'</td><td>'+(!plans[i]?"Non généré":plans[i].approved?"Validé":issuesFor(plans[i],i).length?"À compléter":"Proposition")+'</td></tr>').join("")+'</tbody></table></div>';
+ $("results").innerHTML='<h3>'+DAYS[currentDay]+" "+esc(dateLabel(currentDay))+'</h3>'+mealSummary(p.entries)+(priorityNotes(p.entries).length?'<details><summary>Exceptions de priorité à vérifier</summary><p class="muted">Les contraintes de service et d’équipe peuvent imposer un ordre différent.</p><ul>'+priorityNotes(p.entries).map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></details>':'')+p.entries.map((e,i)=>'<div class="person plan"><div class="row between"><strong>'+esc(e.name)+'</strong><span class="pill">'+duration(worked(e))+' estimés</span></div><p>'+esc(groupLabel[e.group])+' · Travail : '+esc(rangeText(e.ranges))+'</p><div class="grid"><div><label>Déjeuner '+(e.existing?"(interruption existante)":"")+'</label>'+(e.lunch==="none"?"Aucun":'<select data-meal="'+i+'"><option value="">Non planifié</option>'+MEAL_SLOTS.map(t=>'<option value="'+clock(t)+'" '+(e.meal?.[0]===t?"selected":"")+'>'+clock(t)+'–'+clock(t+60)+'</option>').join("")+'</select><p class="muted">'+esc(fmt(e.meal))+'</p>')+'</div><div><label>Break (début)</label><input type="time" data-break="'+i+'" value="'+clock(e.br?.[0])+'"><p class="muted">'+esc(fmt(e.br))+'</p></div></div></div>').join("")+(roles?'<div class="tablewrap"><table><thead><tr><th>Collaborateur</th><th>Situation</th></tr></thead><tbody>'+roles+'</tbody></table></div>':"")+'<h3>État de la semaine</h3><div class="tablewrap"><table><thead><tr><th>Jour</th><th>État</th></tr></thead><tbody>'+DAYS.map((d,i)=>'<tr><td>'+d+'</td><td>'+(!plans[i]?"Non généré":plans[i].approved?"Validé":issuesFor(plans[i],i).length?"À compléter":"Proposition")+'</td></tr>').join("")+'</tbody></table></div>';
 }
 $("results").onchange=e=>{let p=plans[currentDay],x=e.target;if(!p)return;let t=time(x.value);if(x.dataset.break!==undefined){p.entries[+x.dataset.break].br=Number.isFinite(t)?[t,t+20]:null;}else if(x.dataset.meal!==undefined){let a=p.entries[+x.dataset.meal];a.meal=Number.isFinite(t)?[t,t+60]:null;a.existing=!!a.meal&&a.ranges.some((r,i)=>i<a.ranges.length-1&&r[1]<=t&&a.ranges[i+1][0]>=t+60);}else return;p.approved=false;renderPlan();};
 $("generate").onclick=()=>{if(!team.length){status("planStatus","Ajoute au moins un collaborateur.","warning");return;}generate(currentDay);renderPlan();};
