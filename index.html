@@ -932,46 +932,34 @@ async function analyzeImage(file, fileIndex, totalFiles, worker) {
       " (" + (fileIndex + 1) + "/" + totalFiles + ")…"
   );
 
-  const imageURL = URL.createObjectURL(file);
+  const detected = [];
+  const allText = [];
 
-  try {
-    const result = await worker.recognize(imageURL);
+  const isPdf =
+    file.type === "application/pdf" ||
+    file.name.toLowerCase().endsWith(".pdf");
 
-    const lines = (result.data.text || "").split(/\r?\n/);
+  function processText(text, pageLabel) {
+    allText.push(
+      "\n--- " + pageLabel + " ---\n" + (text || "")
+    );
 
-    const detected = [];
+    const lines = (text || "").split(/\r?\n/);
 
     for (const rawLine of lines) {
       const line = rawLine.trim();
 
-      if (!line) {
-        continue;
-      }
+      if (!line) continue;
 
       const times = findTimes(line);
 
-      if (times.length < 2) {
-        continue;
-      }
+      if (times.length < 2) continue;
 
-      let start = times[0];
-      let end = times[1];
+      const start = times[0];
+      const end = times[1];
 
-      /*
-        Écarte les horaires incohérents.
-      */
-
-      if (end <= start) {
-        continue;
-      }
-
-      /*
-        Évite les durées de service anormalement longues.
-      */
-
-      if (end - start > 16 * 60) {
-        continue;
-      }
+      if (end <= start) continue;
+      if (end - start > 16 * 60) continue;
 
       let name = guessName(line);
 
@@ -980,13 +968,10 @@ async function analyzeImage(file, fileIndex, totalFiles, worker) {
         name.length < 2 ||
         /^\d+$/.test(name)
       ) {
-        name = "Collaborateur détecté " +
+        name =
+          "Collaborateur détecté " +
           (previewRows.length + detected.length + 1);
       }
-
-      /*
-        Ignore les lignes d'en-tête.
-      */
 
       if (
         /horaire|planning|matin|après.midi|total|semaine/i.test(name) &&
@@ -1000,26 +985,23 @@ async function analyzeImage(file, fileIndex, totalFiles, worker) {
         continue;
       }
 
-      /*
-        Évite les doublons stricts.
-      */
+      const duplicate =
+        previewRows.some(person =>
+          person.name.toLowerCase() === name.toLowerCase() &&
+          person.start === start &&
+          person.end === end
+        ) ||
+        detected.some(person =>
+          person.name.toLowerCase() === name.toLowerCase() &&
+          person.start === start &&
+          person.end === end
+        );
 
-      const duplicate = previewRows.some(person =>
-        person.name.toLowerCase() === name.toLowerCase() &&
-        person.start === start &&
-        person.end === end
-      ) || detected.some(person =>
-        person.name.toLowerCase() === name.toLowerCase() &&
-        person.start === start &&
-        person.end === end
-      );
-
-      if (duplicate) {
-        continue;
-      }
+      if (duplicate) continue;
 
       detected.push({
-        key: Date.now() + "-" + Math.random(),
+        key:
+          Date.now() + "-" + Math.random(),
         name,
         start,
         end,
@@ -1028,20 +1010,85 @@ async function analyzeImage(file, fileIndex, totalFiles, worker) {
         source: file.name
       });
     }
-
-    previewRows.push(...detected);
-
-    return {
-      file: file.name,
-      detected: detected.length,
-      rawText: result.data.text || ""
-    };
-
-  } finally {
-    URL.revokeObjectURL(imageURL);
   }
-}
 
+  if (isPdf) {
+    if (!window.pdfjsLib) {
+      throw new Error(
+        "PDF.js n'est pas chargé. Vérifie le script PDF.js dans index.html."
+      );
+    }
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const pdfData = await file.arrayBuffer();
+
+    const pdf = await pdfjsLib.getDocument({
+      data: pdfData
+    }).promise;
+
+    for (let pageNumber = 1;
+         pageNumber <= pdf.numPages;
+         pageNumber++) {
+
+      showStatus(
+        "ocrStatus",
+        "Analyse de " + file.name +
+          " — page " + pageNumber +
+          "/" + pdf.numPages + "…"
+      );
+
+      const page = await pdf.getPage(pageNumber);
+
+      const viewport = page.getViewport({
+        scale: 2
+      });
+
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+
+      await page.render({
+        canvasContext: context,
+        viewport: viewport
+      }).promise;
+
+      const result = await worker.recognize(canvas);
+
+      processText(
+        result.data.text || "",
+        "Page " + pageNumber
+      );
+
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  } else {
+    const imageURL = URL.createObjectURL(file);
+
+    try {
+      const result = await worker.recognize(imageURL);
+
+      processText(
+        result.data.text || "",
+        "Photo"
+      );
+    } finally {
+      URL.revokeObjectURL(imageURL);
+    }
+  }
+
+  previewRows.push(...detected);
+
+  return {
+    file: file.name,
+    detected: detected.length,
+    rawText: allText.join("\n")
+  };
+}
 
 /* =========================================================
    AFFICHAGE ET CORRECTION DE L'APERÇU OCR
