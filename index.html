@@ -1284,8 +1284,9 @@ document.getElementById("analyzeBtn").addEventListener("click", async () => {
 ];
 
   const invalidFiles = files.filter(file =>
-    !allowedTypes.includes(file.type)
-  );
+  !allowedTypes.includes(file.type) &&
+  !/\.(pdf|jpg|jpeg|png|webp)$/i.test(file.name)
+);
 
   if (invalidFiles.length > 0) {
     showStatus(
