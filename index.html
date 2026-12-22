@@ -9,7 +9,7 @@
 </style>
 </head>
 <body>
-<header><div><h1>ShiftPilot AI</h1><p>Planning hebdomadaire et organisation des pauses</p></div><small>Version 3.3</small></header>
+<header><div><h1>ShiftPilot AI</h1><p>Planning hebdomadaire et organisation des pauses</p></div><small>Version 3.4</small></header>
 <main>
 <section id="imports"><h2>Importer un planning</h2><p class="muted">PDF numérique ou scanné, JPG, PNG, WebP. Lecture locale dans le navigateur. Les bibliothèques OCR sont téléchargées sur Internet.</p>
 <label for="files">Documents de la même semaine</label><input id="files" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple>
@@ -21,7 +21,7 @@
 <section id="week"><div class="row between"><h2>Ma semaine</h2><span id="headcount" class="pill">0 / 14</span></div><label for="weekDate">Date du lundi</label><input type="date" id="weekDate"><div id="days" class="days"></div><p id="dayInfo" class="muted"></p></section>
 <section id="manual"><h2>Ajouter ou corriger un collaborateur</h2><form id="form"><div class="grid"><div><label for="name">Nom</label><input id="name" required placeholder="Nom du collaborateur"></div><div><label for="dayStatus">Situation du jour</label><select id="dayStatus"><option value="work">Travail</option><option value="rest">Repos</option><option value="holiday">Férié / absence</option><option value="unknown">À vérifier</option></select></div><div><label for="ranges">Plages de travail (séparées par ;)</label><input id="ranges" placeholder="10:00-13:00; 14:00-18:30" value="10:00-18:30"></div><div><label for="lunch">Pause déjeuner</label><select id="lunch"><option value="required">Obligatoire (1 h)</option><option value="none">Aucun déjeuner à planifier</option></select></div></div><div class="row"><button type="submit">Enregistrer pour le jour sélectionné</button></div></form><div id="manualStatus" hidden class="status" role="status"></div></section>
 <section id="team"><div class="row between"><h2>Collaborateurs du jour</h2><button class="danger" id="clear">Effacer la semaine</button></div><div id="staff"></div></section>
-<section id="planning"><h2>Planning des pauses</h2><p class="muted">Déjeuners : 12–13 h, 13–14 h ou 14–15 h, répartis entre équipes et selon l’heure de début. En cas d’équilibre équivalent, 12 h–13 h est favorisé. Break : 20 minutes, début entre H−2 et H−1, priorité au repas le plus tôt si les horaires le permettent. Aucun Break simultané.</p><div class="status"><strong>Équipes déjeuner</strong><p>Équipe A : Franck, Luc, Ludovic, Saliou (répartition stricte).</p><p>Équipe B : Xavier, Sébastien, Jérôme, Thania, Mathieu, Johan (maximum 2 par créneau).</p><label><input id="allowDoubleA" type="checkbox" checked> Autoriser exceptionnellement deux membres de l’équipe A à 12 h ou à 14 h si les quatre déjeunent (jamais à 13 h). Le choix tient compte des heures de début ; 12 h est favorisé à équilibre et horaires comparables.</label><p class="muted">Vérifie l’équipe attribuée dans la liste des collaborateurs. Les conflits impossibles restent à résoudre.</p></div><div id="controls" class="row"><button id="generate">Générer le jour</button><button id="generateWeek" class="secondary">Générer la semaine</button><button id="validate" class="secondary" disabled>Valider le jour</button><button id="export" class="secondary" disabled>Exporter CSV</button><button id="print" class="secondary" disabled>Imprimer</button></div><div id="planStatus" class="status" role="status" hidden></div><div id="results"></div></section>
+<section id="planning"><h2>Planning des pauses</h2><p class="muted">Déjeuners : 12–13 h, 13–14 h ou 14–15 h, répartis entre équipes selon les heures de début et de fin. Service 10 h–18 h : déjeuner obligatoire à 12 h ; service 10 h–20 h : déjeuner obligatoire à 14 h (si repas requis). Pour les autres horaires, la fin de service guide la préférence, tout en équilibrant les départs. À critères équivalents, 12 h est favorisé. Break : 20 minutes, début entre H−2 et H−1, priorité au repas le plus tôt si les horaires le permettent. Aucun Break simultané.</p><div class="status"><strong>Équipes déjeuner</strong><p>Équipe A : Franck, Luc, Ludovic, Saliou (répartition stricte).</p><p>Équipe B : Xavier, Sébastien, Jérôme, Thania, Mathieu, Johan (maximum 2 par créneau).</p><label><input id="allowDoubleA" type="checkbox" checked> Autoriser exceptionnellement deux membres de l’équipe A à 12 h ou à 14 h si les quatre déjeunent (jamais à 13 h). Le choix tient compte des heures de début et de fin ; 12 h est favorisé à équilibre et horaires comparables.</label><p class="muted">Vérifie l’équipe attribuée dans la liste des collaborateurs. Les conflits impossibles restent à résoudre.</p></div><div id="controls" class="row"><button id="generate">Générer le jour</button><button id="generateWeek" class="secondary">Générer la semaine</button><button id="validate" class="secondary" disabled>Valider le jour</button><button id="export" class="secondary" disabled>Exporter CSV</button><button id="print" class="secondary" disabled>Imprimer</button></div><div id="planStatus" class="status" role="status" hidden></div><div id="results"></div></section>
 <footer>Les données restent en mémoire dans cet onglet : exporter avant de fermer. Vérifie les plannings et les règles applicables avant de les utiliser. Ne publie pas les PDF nominatifs dans le dépôt GitHub.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -305,17 +305,30 @@ function breakChoices(rs){const end=rs.at(-1)[1],out=[];for(let t=Math.max(0,end
 function cmpScore(a,b){for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]-b[i];}return 0;}
 function lunchCapacity(entries,allowDoubleA){return {A:allowDoubleA&&entries.filter(e=>e.group==="A"&&e.lunch==="required").length===4?2:1,B:2,other:MAX};}
 function lunchSlotCapacity(caps,group,t){return group==="A"&&t===780?1:caps[group];}
+function requiredMealSlot(p){
+ if(p.lunch!=="required")return null;
+ const start=p.ranges[0][0],end=p.ranges.at(-1)[1];
+ if(start===600&&end===1080)return 720;
+ if(start===600&&end===1200)return 840;
+ return null;
+}
+function preferredMealSlot(p){
+ const fixed=requiredMealSlot(p);if(fixed!==null)return fixed;
+ // Préférence souple : déjeuner autour de 6 h avant la fin (12/13/14).
+ const target=p.ranges.at(-1)[1]-360;
+ return MEAL_SLOTS.reduce((best,t)=>Math.abs(t-target)<Math.abs(best-target)?t:best,MEAL_SLOTS[0]);
+}
+function mealOrder(a,b){return preferredMealSlot(a)-preferredMealSlot(b)||a.ranges[0][0]-b.ranges[0][0]||a.ranges.at(-1)[1]-b.ranges.at(-1)[1]||key(a.name).localeCompare(key(b.name));}
 function assignLunches(entries,allowDoubleA){
- // Tri stable par début de service. Les créneaux les plus tôt ont priorité
- // à score égal, après les contraintes de capacité et de répartition.
- const lunchers=entries.filter(e=>e.lunch==="required").sort((a,b)=>a.ranges[0][0]-b.ranges[0][0]||key(a.name).localeCompare(key(b.name)));
+ // Priorité à la fin de service, puis au début de service à créneau souhaité égal.
+ const lunchers=entries.filter(e=>e.lunch==="required").sort(mealOrder);
  const caps=lunchCapacity(entries,allowDoubleA),counts=Array(9).fill(0),idx={A:0,B:3,other:6},memo=new Map();
- const choices=lunchers.map(e=>{let b=breakChoices(e.ranges);return lunchChoices(e.ranges,e.lunch).map(o=>({...o,i:MEAL_SLOTS.indexOf(o.range[0]),bad:b.some(r=>!overlap(r,o.range))?0:1}));});
+ const choices=lunchers.map(e=>{let b=breakChoices(e.ranges),fixed=requiredMealSlot(e);return lunchChoices(e.ranges,e.lunch).filter(o=>fixed===null||o.range[0]===fixed).map(o=>({...o,i:MEAL_SLOTS.indexOf(o.range[0]),bad:b.some(r=>!overlap(r,o.range))?0:1}));});
  const sq=a=>a.reduce((s,n)=>s+n*n,0);
  function visit(i){
   const k=i+"|"+counts.join(",");if(memo.has(k))return memo.get(k);
   if(i===lunchers.length){const a=counts.slice(0,3),b=counts.slice(3,6),tot=a.map((v,j)=>v+b[j]+counts[j+6]);let n=tot.reduce((s,v)=>s+v,0);
-   return {score:[lunchers.length-n,0,sq(a),sq(tot),sq(b),0,-tot[0],-tot[1]],assign:[]};
+   return {score:[lunchers.length-n,0,0,sq(a),sq(tot),sq(b),0,0,-tot[0],-tot[1]],assign:[]};
   }
   const e=lunchers[i],offset=idx[e.group];let best=null;
   for(const opt of [...choices[i],{range:null,existing:false,i:-1,bad:0}]){
@@ -323,11 +336,11 @@ function assignLunches(entries,allowDoubleA){
    if(e.group==="A"&&opt.i>=0&&counts[opt.i]===1&&counts.slice(0,3).some((n,j)=>j!==opt.i&&n>=2))continue;
    if(opt.i>=0)counts[offset+opt.i]++;
    const tail=visit(i+1);if(opt.i>=0)counts[offset+opt.i]--;
-   const score=tail.score.slice();score[1]+=opt.bad;
-   // Pour l’équipe A, viser environ 2 h après le début du service en
-   // préférence souple, uniquement lorsque le double départ est possible.
-   // Le créneau de 12 h reste favorisé à score égal.
-   if(caps.A===2&&e.group==="A"&&opt.range)score[5]+=Math.abs(opt.range[0]-e.ranges[0][0]-120);
+   const score=tail.score.slice();score[2]+=opt.bad;if(!opt.range&&requiredMealSlot(e)!==null)score[1]++;
+   // À couverture et équilibre équivalents, préférer le créneau lié
+   // à la fin de service, puis le départ adapté à l’heure de début.
+   if(opt.range){score[6]+=Math.abs(opt.range[0]-preferredMealSlot(e));score[7]+=Math.abs(opt.range[0]-e.ranges[0][0]-120);}
+   // Une règle obligatoire non satisfaite est signalée, jamais déplacée.
    const candidate={score,assign:[opt,...tail.assign]};
    if(!best||cmpScore(score,best.score)<0)best=candidate;
   }
@@ -378,7 +391,9 @@ function generate(d){plans[d]={entries:solve(getDayList(d),$("allowDoubleA").che
 function issuesFor(plan,d){
  let issues=[];for(const p of team){if(dayRecord(p,d).status==="unknown")issues.push(p.name+" : situation à vérifier.");}
  for(const p of plan.entries){
-  if(p.lunch==="required"&&!p.meal)issues.push(p.name+" : déjeuner non planifié.");
+  const fixed=requiredMealSlot(p);
+  if(fixed!==null&&p.meal?.[0]!==fixed)issues.push(p.name+" : repas obligatoire à "+clock(fixed)+" (conflit de planning à résoudre).");
+  else if(p.lunch==="required"&&!p.meal)issues.push(p.name+" : déjeuner non planifié.");
   if(p.meal){let m=p.meal,inside=inShift(m,p.ranges),gap=p.ranges.some((r,i)=>i<p.ranges.length-1&&r[1]<=m[0]&&p.ranges[i+1][0]>=m[1]);if(!MEAL_SLOTS.includes(m[0])||m[1]-m[0]!==60||(!inside&&!gap)||p.lunch==="none")issues.push(p.name+" : déjeuner incompatible.");}
   if(!p.br)issues.push(p.name+" : Break non planifié.");else{let e=p.ranges.at(-1)[1],b=p.br;if(b[0]<e-120||b[0]>e-60||b[1]-b[0]!==20||!inShift(b,p.ranges)||p.meal&&overlap(b,p.meal))issues.push(p.name+" : Break hors contraintes.");}
  }
@@ -399,7 +414,7 @@ function mealSummary(entries){
 function priorityNotes(entries){
  let out=[];
  for(const a of entries)for(const b of entries){
-  if(a.meal&&b.meal&&a.ranges[0][0]<b.ranges[0][0]&&a.meal[0]>b.meal[0])out.push(a.name+" déjeune après "+b.name+" malgré un début plus tôt.");
+  if(a.meal&&b.meal&&a.meal[0]>b.meal[0]&&(preferredMealSlot(a)<preferredMealSlot(b)||preferredMealSlot(a)===preferredMealSlot(b)&&a.ranges[0][0]<b.ranges[0][0]))out.push(a.name+" déjeune après "+b.name+" malgré sa préférence horaire (fin puis début).");
   if(a.br&&b.br&&a.br[0]>b.br[0]&&((a.meal?.[0]??1440)<(b.meal?.[0]??1440)||(a.meal?.[0]??1440)===(b.meal?.[0]??1440)&&a.ranges[0][0]<b.ranges[0][0]))out.push(a.name+" prend son Break après "+b.name+" malgré sa priorité.");
  }
  return [...new Set(out)];
