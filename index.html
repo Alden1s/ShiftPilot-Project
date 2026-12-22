@@ -9,14 +9,14 @@
 </style>
 </head>
 <body>
-<header><div><h1>ShiftPilot AI</h1><p>Planning hebdomadaire et organisation des pauses</p></div><small>Version 3.0</small></header>
+<header><div><h1>ShiftPilot AI</h1><p>Planning hebdomadaire et organisation des pauses</p></div><small>Version 3.1</small></header>
 <main>
 <section id="imports"><h2>Importer un planning</h2><p class="muted">PDF numérique ou scanné, JPG, PNG, WebP. Lecture locale dans le navigateur. Les bibliothèques OCR sont téléchargées sur Internet.</p>
 <label for="files">Documents de la même semaine</label><input id="files" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple>
 <div class="grid"><div><label for="rotation">Orientation du document</label><select id="rotation"><option value="auto">Automatique</option><option value="0">0°</option><option value="90">+90°</option><option value="180">+180°</option><option value="270">+270°</option></select></div><div><label for="format">Type de planning</label><select id="format"><option value="weekly">Tableau hebdomadaire (modèle fourni)</option><option value="daily">Liste simple d'un jour</option></select></div></div>
 <div class="row"><button id="analyze">Analyser les documents</button><button id="cancel" class="secondary" disabled>Arrêter après la cellule en cours</button></div>
 <div id="ocrStatus" class="status" role="status" hidden></div><progress id="progress" max="1" value="0" hidden></progress>
-<div id="review" hidden><h3>Vérifier les collaborateurs détectés</h3><p class="muted">Vérifie chaque case avec son extrait original. Les heures entre parenthèses sont traitées comme des doublons possibles. RCD, cases ambiguës ou illisibles restent à confirmer. Une case « À vérifier » ne produit pas de pauses et empêche la validation du jour.</p><div id="preview"></div><div class="row"><button id="toggleSelection" class="secondary">Tout sélectionner / désélectionner</button><button id="import">Importer les lignes vérifiées</button><button id="discard" class="secondary">Annuler l'aperçu</button></div></div>
+<div id="review" hidden><h3>Vérifier les collaborateurs détectés</h3><p class="muted">Vérifie chaque case avec son extrait original. Seuls les deux créneaux sous le libellé de présence sont lus : le premier début et la dernière fin. Les horaires du bas sont exclus. Le déjeuner est ensuite planifié indépendamment. RCD, cases ambiguës ou illisibles restent à confirmer. Pour une amplitude exacte marquée « À vérifier », choisis Travail après contrôle. Une case « À vérifier » ne produit pas de pauses et empêche la validation du jour.</p><div id="preview"></div><div class="row"><button id="toggleSelection" class="secondary">Tout sélectionner / désélectionner</button><button id="import">Importer les lignes vérifiées</button><button id="discard" class="secondary">Annuler l'aperçu</button></div></div>
 <details id="diagnostic" hidden><summary>Diagnostic et pages sources</summary><div id="diag"></div></details></section>
 <section id="week"><div class="row between"><h2>Ma semaine</h2><span id="headcount" class="pill">0 / 14</span></div><label for="weekDate">Date du lundi</label><input type="date" id="weekDate"><div id="days" class="days"></div><p id="dayInfo" class="muted"></p></section>
 <section id="manual"><h2>Ajouter ou corriger un collaborateur</h2><form id="form"><div class="grid"><div><label for="name">Nom</label><input id="name" required placeholder="Nom du collaborateur"></div><div><label for="dayStatus">Situation du jour</label><select id="dayStatus"><option value="work">Travail</option><option value="rest">Repos</option><option value="holiday">Férié / absence</option><option value="unknown">À vérifier</option></select></div><div><label for="ranges">Plages de travail (séparées par ;)</label><input id="ranges" placeholder="10:00-13:00; 14:00-18:30" value="10:00-18:30"></div><div><label for="lunch">Pause déjeuner</label><select id="lunch"><option value="required">Obligatoire (1 h)</option><option value="none">Aucun déjeuner à planifier</option></select></div></div><div class="row"><button type="submit">Enregistrer pour le jour sélectionné</button></div></form><div id="manualStatus" hidden class="status" role="status"></div></section>
@@ -47,28 +47,6 @@ function uniqueRanges(r){return [...new Map(r.map(x=>[x.join(":"),x])).values()]
 function validRanges(rs){return rs.length>0&&rs.every((r,i)=>r[0]>=0&&r[1]<1440&&r[1]>r[0]&&(!i||rs[i-1][1]<=r[0]))&&rs.at(-1)[1]-rs[0][0]<=960;}
 function parseManual(v){const parts=v.split(";").map(s=>s.trim()).filter(Boolean);const all=parts.map(p=>{const m=/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/.exec(p);return m?[time(m[1]),time(m[2])]:[NaN,NaN];}).sort((a,b)=>a[0]-b[0]);return validRanges(all)?all:null;}
 function guessLunch(rs){return rs.length&&rs.at(-1)[1]-rs[0][0]>360&&rs[0][0]<780?"required":"none";}
-function interpret(raw,colors={blue:0,yellow:0}){
- const s=normalize(raw), lines=s.split(/\r?\n/), all=uniqueRanges(pairs(s));
- // Les lignes entre parenthèses sont souvent la répétition des heures planifiées.
- // Tolérer les parenthèses lues comme accolades ou crochets par l'OCR.
- const marked=lines.filter(l=>/[({}\)]/.test(l)&&pairs(l).length);
- const par=uniqueRanges(marked.flatMap(pairs));
- if(/\bR\s*C\s*D\b|\bRCO\b/i.test(s)||colors.yellow>.025&&all.length){return {status:"unknown",ranges:validRanges(par)?par:all,note:"RCD / récupération possible : confirmer la présence ou l'absence."};}
- if(/RE\s*POS|REPOSP/i.test(s)||colors.blue>.07){if(all.length)return {status:"unknown",ranges:all,note:"Repos et horaires détectés : vérifier."};return {status:"rest",ranges:[],note:colors.blue>.07?"Case bleue : repos présumé.":""};}
- if(/F[ÉE]R[I1L]?[ÉE]|FERE|FERME|ABSEN|CONG[ÉE]/i.test(s)){return {status:"holiday",ranges:[],note:"Absence / férié détecté."};}
- let proposed=validRanges(par)?par.slice():validRanges(all)?all.slice():[];
- if(proposed.length&&par.length){
-  // Compléter une série répétée partielle seulement avec une plage distincte.
-  for(const r of all){if(!proposed.some(p=>overlap(p,r))&&!proposed.some(p=>p[0]===r[0]&&p[1]===r[1]))proposed.push(r);}
-  proposed=uniqueRanges(proposed);
- }
- if(validRanges(proposed)){
-  const conflict=all.some(r=>!proposed.some(p=>p[0]===r[0]&&p[1]===r[1]));
-  const unusual=proposed.some(r=>r.some(t=>t%5!==0));
-  return {status:conflict||unusual?"unknown":"work",ranges:proposed,note:conflict?"Séries OCR divergentes : plages proposées, à confirmer.":unusual?"Minutes inhabituelles : vérifier le document.":"Horaires à confirmer."};
- }
- return {status:"unknown",ranges:all,note:all.length?"Plages incompatibles : corriger.":"Aucune plage sûre : vérifier la case."};
-}
 function peaks(scores,threshold,gap=4){
  let out=[]; for(let i=0;i<scores.length;i++){if(scores[i]<threshold)continue;let j=i,b=i;while(j+1<scores.length&&scores[j+1]>=threshold){j++;if(scores[j]>scores[b])b=j;}if(out.length&&b-out.at(-1)<gap){if(scores[b]>scores[out.at(-1)])out[out.length-1]=b;}else out.push(b);i=j;}return out;
 }
@@ -131,26 +109,37 @@ function geometry(c){const scale=Math.min(1,1684/c.width),v=canvas(c.width*scale
 function crop(c,g,x1,x2,y1,y2,clean=true){const kx=c.width/g.w,ky=c.height/g.h,margin=3,xx=x1+margin,ww=Math.max(8,x2-x1-2*margin),hh=Math.max(8,y2-y1-2*margin);const factor=Math.max(1,Math.min(3,500/(ww*kx)));const out=canvas(ww*kx*factor,hh*ky*factor);const ctx=out.getContext("2d",{willReadFrequently:true});ctx.fillStyle="#fff";ctx.fillRect(0,0,out.width,out.height);ctx.setTransform(factor, -g.s*ky/kx*factor,0,factor,-xx*kx*factor,-(y1+margin+g.s*(xx-g.xc))*ky*factor+g.s*ky/kx*factor*xx*kx);ctx.drawImage(c,0,0);ctx.resetTransform();
  const data=ctx.getImageData(0,0,out.width,out.height),p=data.data,w=out.width,h=out.height;let blue=0,yellow=0;for(let i=0;i<p.length;i+=4){let r=p[i],g=p[i+1],b=p[i+2];if(b>r+22&&g>r+12&&b>100)blue++;if(r>185&&g>180&&b<130&&b+70<Math.min(r,g))yellow++;}
  const thumb=out.toDataURL("image/jpeg",.80);
- // Les petites lignes encadrées de travail du modèle source se trouvent
- // juste sous le libellé de présence. Extraire leurs bandes indépendamment.
- const bands=[];let runs=[];
- for(let y=0;y<h;y++){let n=0,total=0;for(let x=Math.floor(w*.06);x<Math.floor(w*.94);x+=2){const j=(y*w+x)*4;n+=(.299*p[j]+.587*p[j+1]+.114*p[j+2])<170?1:0;total++;}if(n/Math.max(1,total)>.55){let last=runs.at(-1);if(last&&y-last[1]<=Math.max(3,w*.009))last[1]=y;else runs.push([y,y]);}}
- if(runs.length>2&&runs[0][0]<h*.10){
-  for(let i=1;i<Math.min(3,runs.length-1);i++){const top=runs[i][1]+2,bottom=runs[i+1][0]-2,hh=bottom-top;if(top>h*.55||hh<w*.055||hh>w*.20)break;
-   const band=canvas(w+24,hh+24),bc=band.getContext("2d");bc.fillStyle="#fff";bc.fillRect(0,0,band.width,band.height);bc.drawImage(out,0,top,w,hh,12,12,w,hh);bands.push(band.toDataURL("image/jpeg",.92));
-  }
+ // 3.1 — modèle de la feuille : 3 cadres supérieurs seulement (libellé, plage 1, plage 2).
+ // Leur hauteur est proportionnelle à la largeur de la colonne.
+ // Ne jamais élargir le cadrage vers les répétitions sous parenthèses.
+ const upperRows=[];
+ const topBlock=canvas(w,Math.min(h,Math.round(w*.47))),tb=topBlock.getContext("2d");tb.drawImage(out,0,0,w,topBlock.height,0,0,w,topBlock.height);
+ const upperThumb=topBlock.toDataURL("image/jpeg",.92);
+ for(const [a,b] of [[.025,.148],[.165,.31],[.315,.465]]){
+   const left=Math.round(w*.10),right=Math.round(w*.90),top=Math.max(0,Math.floor(w*a)),bottom=Math.min(h,Math.ceil(w*b));
+   if(bottom<=top||right<=left){upperRows.push(null);continue;}
+   const bw=right-left,bh=bottom-top,band=canvas(bw+36,bh+36),bc=band.getContext("2d",{willReadFrequently:true});
+   bc.fillStyle="#fff";bc.fillRect(0,0,band.width,band.height);
+   const img=bc.createImageData(bw,bh);let darkCount=0;
+   for(let yy=0;yy<bh;yy++){
+     let dark=0;
+     for(let xx=0;xx<bw;xx++){let j=((top+yy)*w+left+xx)*4;if(.299*p[j]+.587*p[j+1]+.114*p[j+2]<165)dark++;}
+     const rule=dark/bw>.58;
+     for(let xx=0;xx<bw;xx++){let j=((top+yy)*w+left+xx)*4,k=(yy*bw+xx)*4;
+       let grey=.299*p[j]+.587*p[j+1]+.114*p[j+2];
+       if(rule)grey=255;
+       if(grey<150)darkCount++;
+       img.data[k]=rule?255:p[j];img.data[k+1]=rule?255:p[j+1];img.data[k+2]=rule?255:p[j+2];img.data[k+3]=255;
+     }
+   }
+   bc.putImageData(img,18,18);
+   const part=(l,r)=>{const a=Math.round(w*l),b=Math.round(w*r),part=canvas(b-a+28,bh+28),pc=part.getContext("2d");pc.fillStyle="#fff";pc.fillRect(0,0,part.width,part.height);pc.drawImage(band,18+a-left,18,b-a,bh,14,14,b-a,bh);return part;};
+   upperRows.push({image:band, left:part(.20,.50), right:part(.50,.80),ink:darkCount/(bw*bh),top:top/w,bottom:bottom/w});
  }
- if(bands.length<2 && h>w*.70){
-  // Fallback pour les traits trop pâles : positions relatives des deux
-  // plages supérieures du modèle, sans utiliser les horaires des voisins.
-  bands.length=0;
-  for(const [a,b] of [[.18,.305],[.335,.46]]){const top=Math.floor(w*a),hh=Math.min(h-top,Math.floor(w*(b-a)));if(hh<=0)continue;const band=canvas(w+24,hh+24),bc=band.getContext("2d");bc.fillStyle="#fff";bc.fillRect(0,0,band.width,band.height);bc.drawImage(out,0,top,w,hh,12,12,w,hh);bands.push(band.toDataURL("image/jpeg",.92));}
- }
- if(clean){const gr=new Uint8Array(w*h),hr=[],vr=[];for(let i=0,j=0;i<gr.length;i++,j+=4){let r=p[j],g=p[j+1],b=p[j+2];let gray=.299*r+.587*g+.114*b;if(b>r+22&&g>r+12&&b>100)gray=Math.max(gray,210);if(r>150&&g>140&&b+45<Math.min(r,g))gray=235;gr[i]=gray;}for(let y=0;y<h;y++){let n=0;for(let x=0;x<w;x++)if(gr[y*w+x]<135)n++;if(n>w*.60)hr.push(y);}for(let x=0;x<w;x++){let n=0;for(let y=0;y<h;y++)if(gr[y*w+x]<135)n++;if(n>h*.55)vr.push(x);}for(let y of hr)gr.fill(255,y*w,(y+1)*w);for(let x of vr)for(let y=0;y<h;y++)gr[y*w+x]=255;for(let i=0,j=0;i<gr.length;i++,j+=4){p[j]=p[j+1]=p[j+2]=gr[i];}ctx.putImageData(data,0,0);}
- const padded=canvas(out.width+32,out.height+32),pc=padded.getContext("2d");pc.fillStyle="#fff";pc.fillRect(0,0,padded.width,padded.height);pc.drawImage(out,16,16);return {image:padded,thumb,bands,colors:{blue:blue/(w*h),yellow:yellow/(w*h)}};
+ return {thumb,upperRows,upperThumb,colors:{blue:blue/(w*h),yellow:yellow/(w*h)}};
 }
 async function getWorker(){if(worker)return worker;if(!window.Tesseract)throw Error("Tesseract non chargé : vérifie la connexion.");worker=await Tesseract.createWorker("fra",1,{logger:m=>{if(m.status==="recognizing text"&&Number.isFinite(m.progress))$("progress").value=m.progress;}});return worker;}
-async function recognize(c,psm="6"){if(stop)throw Error("Analyse interrompue.");let w=await getWorker();await w.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1"});const r=await w.recognize(c);return r.data.text||"";}
+async function recognize(c,psm="6",whitelist=""){if(stop)throw Error("Analyse interrompue.");let w=await getWorker();await w.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:whitelist});const r=await w.recognize(c);return r.data.text||"";}
 async function headerText(c){let t=canvas(Math.min(1800,c.width),Math.min(1800,c.width)*c.height/c.width*.20);t.getContext("2d").drawImage(c,0,0,c.width,c.height*.20,0,0,t.width,t.height);return recognize(t,"6");}
 function dateFromText(t){const m=/\bDu\s*(\d{1,2})[/.](\d{1,2})[/.](\d{4})/i.exec(t);if(!m)return "";const s=m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");return mondayOK(s)?s:"";}
 function noteWeek(date){if(date){if(inferredWeek&&inferredWeek!==date)mixedWeek=true;inferredWeek=inferredWeek||date;}}
@@ -166,6 +155,65 @@ function pdfWords(content,viewport){return content.items.filter(i=>i.str&&i.tran
 function digitalCrop(words,c,g,x1,x2,y1,y2){if(!words||!words.length)return "";const sx=g.w/c.width,sy=g.h/c.height;const list=words.map(p=>({text:p.text,x:p.x*sx,y:p.y*sy})).filter(p=>p.x>=x1&&p.x<x2&&p.y-g.s*(p.x-g.xc)>=y1&&p.y-g.s*(p.x-g.xc)<y2).sort((a,b)=>a.y-b.y||a.x-b.x);let lines=[];for(let p of list){let last=lines.at(-1);if(!last||Math.abs(last.y-p.y)>7)lines.push({y:p.y,items:[p]});else last.items.push(p);}return lines.map(l=>l.items.sort((a,b)=>a.x-b.x).map(p=>p.text).join(" ")).join("\n");}
 function imageFromFile(f){return new Promise((resolve,reject)=>{let u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const scale=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight)),c=canvas(im.naturalWidth*scale,im.naturalHeight*scale);c.getContext("2d").drawImage(im,0,0,c.width,c.height);resolve(c);}finally{URL.revokeObjectURL(u);}};im.onerror=()=>{URL.revokeObjectURL(u);reject(Error("Image illisible : "+f.name));};im.src=u;});}
 function pageThumb(c){const t=canvas(Math.min(1000,c.width),Math.min(1000,c.width)*c.height/c.width);t.getContext("2d").drawImage(c,0,0,t.width,t.height);return t.toDataURL("image/jpeg",.65);}
+// Parse the two visible lines separately. Intermediate hours can help check OCR,
+// but are never imported or used for scheduling.
+function edgeTime(text,side){
+ // Le trait central sépare les heures : on ignore entièrement la valeur de l’autre côté.
+ let str=normalize(text).trim().replace(/^[^0-9OIlJ]+/,"").replace(/[^0-9OIlJhH]+$/,"");
+ const pair=pairs(str);if(pair.length===1)return pair[0][side==="first"?0:1];
+ const parts=str.split(/\s*-\s*/).filter(Boolean);
+ if(parts.length>=2){const n=timeToken(side==="first"?parts[0]:parts.at(-1));if(Number.isFinite(n))return n;}
+ return NaN;
+}
+function endpointsFromUpper(first,second,hasSecond,override={}){
+ const begin=override.begin??edgeTime(first,"first"),end=override.end??edgeTime(hasSecond?second:first,"last");
+ if(!Number.isFinite(begin)||!Number.isFinite(end))return {status:"unknown",ranges:[],note:"Début ou fin non lisible dans les cadres du haut : corriger manuellement."};
+ if(end<=begin||end-begin>960)return {status:"unknown",ranges:[],note:"Horaires incohérents dans les cadres du haut : vérifier."};
+ const ranges=[[begin,end]];
+ return {status:begin%5===0&&end%5===0?"work":"unknown",ranges,note:begin%5===0&&end%5===0?"Début et fin uniquement. Déjeuner à vérifier.":"Minutes inhabituelles : vérifier."};
+}
+async function readUpperCell(cell){
+ const rows=cell.upperRows;
+ // La couleur est un indice de situation, pas une source horaire.
+ if(cell.colors.blue>.07)return {x:{status:"rest",ranges:[],note:"Case bleue : repos présumé."},raw:"Repos (couleur)"};
+ if(cell.colors.yellow>.025)return {x:{status:"unknown",ranges:[],note:"RCD / récupération possible : confirmer la présence ou l’absence."},raw:"Case jaune : vérifier"};
+ const complete=await recognize(cell.upperThumb,"6");
+ const expected=rows[2]&&rows[2].ink>.005?2:rows[1]&&rows[1].ink>.005?1:0;
+ const lines=complete.split(/\r?\n/).filter(t=>pairs(t).length===1);
+ // Lecture du petit bloc en priorité : la couleur et les traits originaux
+ // facilitent la reconnaissance des chiffres. Les bandes isolées sont le secours.
+ const blockResult=expected&&lines.length===expected?endpointsFromUpper(lines[0],lines.at(-1),expected===2):null;
+ const readBand=async row=>row&&row.ink>.005?await recognize(row.image,"7"): "";
+ const first=await readBand(rows[1]),second=await readBand(rows[2]);
+ const hasFirst=!!(rows[1]&&rows[1].ink>.005),hasSecond=!!(rows[2]&&rows[2].ink>.005);
+ if(hasFirst||hasSecond){
+   if(!hasFirst)return {x:{status:"unknown",ranges:[],note:"Première plage absente ou illisible : vérifier."},raw:second};
+   const endRow=hasSecond?rows[2]:rows[1],endRaw=hasSecond?second:first;
+   let begin=edgeTime(first,"first"),end=edgeTime(endRaw,"last"),subA="",subB="";
+   // Si une extrémité est illisible, relire seulement sa moitié de cadre.
+   const readSingle=async (image)=>{const text=await recognize(image,"7","0123456789.:-,hHOIlJ");let clean=normalize(text).trim().replace(/^[^0-9OIlJ]+|[^0-9OIlJhH]+$/g,"");return {text,value:timeToken(clean)};};
+   if(!Number.isFinite(begin)){const r=await readSingle(rows[1].left);begin=r.value;subA=r.text;}
+   if(!Number.isFinite(end)){const r=await readSingle(endRow.right);end=r.value;subB=r.text;}
+   let x=endpointsFromUpper(first,second,hasSecond,{begin,end});
+   if(blockResult&&blockResult.ranges.length){
+     if(!x.ranges.length){x={...blockResult,note:"Bloc supérieur reconnu, seconde lecture incomplète : vérifier la proposition."};}
+     else if(JSON.stringify(x.ranges)!==JSON.stringify(blockResult.ranges)){
+       x={...blockResult,status:"unknown",note:"Deux lectures des extrémités différentes : confirmer les bonnes heures."};
+     }
+   }
+
+   if(x.status==="work"&&(!blockResult&&(subA||subB||!pairs(first).length||hasSecond&&!pairs(second).length))){x.status="unknown";x.note="Vérifier la lecture ciblée du début ou de la fin.";}
+   return {x,raw:"Bloc supérieur : "+complete+"\nCadre supérieur 1 : "+first+"\nCadre supérieur 2 : "+second+(subA||subB?"\nExtrémités : "+subA+" / "+subB:"")};
+ }
+ // Certaines cases de férié sont situées plus bas. Lire les mots de situation
+ // uniquement; aucun horaire de cette lecture n’est transmis au calcul.
+ const text=await recognize(cell.thumb,"6");
+ let x={status:"unknown",ranges:[],note:"Aucun horaire dans les cadres du haut : vérifier."};
+ if(/R\s*C\s*[DO]/i.test(text))x.note="RCD / récupération : confirmer.";
+ else if(/RE\s*POS/i.test(text))x={status:"rest",ranges:[],note:"Repos détecté."};
+ else if(/F[ÉE]R[I1L]?[ÉE]|FERE|FERME|ABSEN|CONG[ÉE]/i.test(text))x={status:"holiday",ranges:[],note:"Férié / absence détecté."};
+ return {x,raw:"Situation seulement (aucune heure importée) : "+text.replace(/\d/g,"•")};
+}
 async function processPage(base,label,pdfPage=null,content=null){
  const o=await orient(base),c=o.c,g=o.g;noteWeek(dateFromText(o.header));let words=null;if(pdfPage&&content?.items?.length){const vp=pdfPage.getViewport({scale:c.width/pdfPage.getViewport({scale:1,rotation:(pdfPage.rotate+o.a)%360}).width,rotation:(pdfPage.rotate+o.a)%360});words=pdfWords(content,vp);}
  const diag={label,rotation:o.a,header:o.header,thumb:pageThumb(c),message:""};diagnostics.push(diag);
@@ -187,25 +235,7 @@ async function processPage(base,label,pdfPage=null,content=null){
   for(let d=0;d<7;d++){
    status("ocrStatus",label+" · collaborateur "+(i+1)+"/"+(g.rows.length-1)+" · "+DAYS[d]);$("progress").value=0;
    const cell=crop(c,g,g.cols[d],g.cols[d+1],y1,y2);
-   let raw=digitalCrop(words,c,g,g.cols[d],g.cols[d+1],y1,y2);
-   let x=interpret(raw,cell.colors);if(!raw||x.status==="unknown"){raw=await recognize(cell.thumb,"6");x=interpret(raw,cell.colors);
-    if(x.status==="unknown"&&!/R\s*C\s*[DO]/i.test(raw)){
-     let alt=await recognize(cell.image,"11"),z=interpret(alt,cell.colors);
-     const quality=(v,t)=> (v.status==="work"?2:v.status==="unknown"?0:5)+v.ranges.length*3+(pairs(t).length-uniqueRanges(pairs(t)).length)*2-v.ranges.flat().filter(n=>n%5!==0).length*2;
-     if(quality(z,alt)>quality(x,raw)){z.status="unknown";z.note="Deux lectures OCR : vérifier la proposition." ;x=z;}
-     raw+="\n--- Seconde lecture ---\n"+alt;
-    }
-   }
-   if((x.status==="work"||x.status==="unknown")&&cell.bands.length&&(x.status==="unknown"||cell.bands.length>x.ranges.length)&&!/R\s*C\s*[DO]/i.test(raw)&&cell.colors.yellow<.025){
-    const stripped=[];for(const band of cell.bands)stripped.push(await recognize(band,"7"));
-    const fromBoxes=uniqueRanges(stripped.flatMap(pairs));
-    if(validRanges(fromBoxes)&&fromBoxes.length>=x.ranges.length&&fromBoxes.every(r=>r.every(t=>t%5===0))){
-     const same=JSON.stringify(fromBoxes)===JSON.stringify(x.ranges);
-     if(fromBoxes.length>x.ranges.length){x={status:"unknown",ranges:fromBoxes,note:"Lecture des plages encadrées : confirmer avant utilisation."};}else if(!same){x.status="unknown";x.note="Les lectures diffèrent : vérifier les plages sur la cellule.";}
-    }
-    raw+="\n--- Lecture des plages encadrées ---\n"+stripped.join("\n");
-   }
-   if(x.status==="work"&&x.ranges.length===1)x.note="Une seule plage reconnue : vérifie que la case ne contient pas une deuxième plage.";
+   const {x,raw}=await readUpperCell(cell);
    cells.push({...x,lunch:guessLunch(x.ranges),raw,thumb:cell.thumb});
   }
   candidates.push({name,source:label,cells,selected:true,nameThumb:nm.thumb});
@@ -224,7 +254,7 @@ function options(st){return Object.entries(statusLabel).map(([v,n])=>'<option va
 function lunchOptions(l){return '<option value="required" '+(l==="required"?"selected":"")+'>Déjeuner 1 h</option><option value="none" '+(l==="none"?"selected":"")+'>Sans déjeuner</option>';}
 function renderReview(){$("review").hidden=!candidates.length;$("diagnostic").hidden=!diagnostics.length;$("diag").innerHTML=diagnostics.map(d=>'<div class="person"><strong>'+esc(d.label)+'</strong><p>'+esc(d.message)+' · rotation '+d.rotation+'°</p><img alt="Page orientée" style="width:100%" src="'+d.thumb+'"><pre>'+esc(d.header)+'</pre></div>').join("");
  if(inferredWeek&&!$("weekDate").value&&!mixedWeek){$("weekDate").value=inferredWeek;renderDays();}
- $("preview").innerHTML=candidates.map((p,i)=>'<div class="person"><label><input type="checkbox" data-select="'+i+'" checked>Importer ce collaborateur</label><label><input type="checkbox" data-confirm="'+i+'">J’ai contrôlé les noms et les cases de ce collaborateur</label><p class="muted">'+esc(p.source)+'</p>'+(p.nameThumb?'<img alt="Nom source" style="max-width:230px;width:100%" src="'+p.nameThumb+'">':"")+'<label>Nom du collaborateur</label><input data-name="'+i+'" value="'+esc(p.name)+'" placeholder="Nom à corriger"><div class="cellgrid">'+p.cells.map((d,j)=>'<div class="cell '+(d.status==="unknown"?"invalid":"")+'"><strong>'+DAYS[j]+'</strong>'+(d.thumb?'<img alt="Cellule du '+DAYS[j]+'" src="'+d.thumb+'">':"")+'<label>Situation</label><select data-r="'+i+'" data-d="'+j+'" data-field="status">'+options(d.status)+'</select><label>Plages</label><input data-r="'+i+'" data-d="'+j+'" data-field="ranges" value="'+esc(rangeText(d.ranges))+'" placeholder="10:00-13:00; 14:00-18:00"><label>Repas</label><select data-r="'+i+'" data-d="'+j+'" data-field="lunch">'+lunchOptions(d.lunch)+'</select><p class="warningtext">'+esc(d.note||"")+'</p>'+(d.raw?'<details><summary>Texte OCR</summary><pre>'+esc(d.raw)+'</pre></details>':"")+'</div>').join("")+'</div></div>').join("");
+ $("preview").innerHTML=candidates.map((p,i)=>'<div class="person"><label><input type="checkbox" data-select="'+i+'" checked>Importer ce collaborateur</label><label><input type="checkbox" data-confirm="'+i+'">J’ai contrôlé les noms et les cases de ce collaborateur</label><p class="muted">'+esc(p.source)+'</p>'+(p.nameThumb?'<img alt="Nom source" style="max-width:230px;width:100%" src="'+p.nameThumb+'">':"")+'<label>Nom du collaborateur</label><input data-name="'+i+'" value="'+esc(p.name)+'" placeholder="Nom à corriger"><div class="cellgrid">'+p.cells.map((d,j)=>'<div class="cell '+(d.status==="unknown"?"invalid":"")+'"><strong>'+DAYS[j]+'</strong>'+(d.thumb?'<img alt="Cellule du '+DAYS[j]+'" src="'+d.thumb+'">':"")+'<label>Situation</label><select data-r="'+i+'" data-d="'+j+'" data-field="status">'+options(d.status)+'</select><label>Début – fin (amplitude)</label><input data-r="'+i+'" data-d="'+j+'" data-field="ranges" value="'+esc(rangeText(d.ranges))+'" placeholder="10:00-18:00"><label>Repas</label><select data-r="'+i+'" data-d="'+j+'" data-field="lunch">'+lunchOptions(d.lunch)+'</select><p class="warningtext">'+esc(d.note||"")+'</p>'+(d.raw?'<details><summary>Texte OCR</summary><pre>'+esc(d.raw)+'</pre></details>':"")+'</div>').join("")+'</div></div>').join("");
 }
 $("toggleSelection").onclick=()=>{const checks=Array.from(document.querySelectorAll("[data-select]"));const checked=checks.some(x=>!x.checked);checks.forEach(x=>x.checked=checked);};
 $("discard").onclick=()=>{candidates=[];$("review").hidden=true;};
