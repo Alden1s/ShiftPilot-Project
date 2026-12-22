@@ -1277,10 +1277,11 @@ document.getElementById("analyzeBtn").addEventListener("click", async () => {
   }
 
   const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp"
-  ];
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf"
+];
 
   const invalidFiles = files.filter(file =>
     !allowedTypes.includes(file.type)
