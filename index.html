@@ -32,7 +32,7 @@
 </style>
 </head>
 <body>
-<header class="app-header"><div class="head-inner"><div class="brand"><div class="brand-mark" aria-hidden="true"></div><h1>ShiftPilot <span style="color:var(--accent)">AI</span></h1><span class="version">4.2</span></div><nav class="nav" aria-label="Navigation principale" role="tablist"><button role="tab" data-view="imports" aria-controls="imports" aria-selected="true">Importer</button><button role="tab" data-view="planning" aria-controls="planning" aria-selected="false">Planning</button><button role="tab" data-view="team" aria-controls="team" aria-selected="false">Équipe</button></nav></div></header>
+<header class="app-header"><div class="head-inner"><div class="brand"><div class="brand-mark" aria-hidden="true"></div><h1>ShiftPilot <span style="color:var(--accent)">AI</span></h1><span class="version">4.3</span></div><nav class="nav" aria-label="Navigation principale" role="tablist"><button role="tab" data-view="imports" aria-controls="imports" aria-selected="true">Importer</button><button role="tab" data-view="planning" aria-controls="planning" aria-selected="false">Planning</button><button role="tab" data-view="team" aria-controls="team" aria-selected="false">Équipe</button></nav></div></header>
 <main>
 <section id="imports" role="tabpanel">
 <div id="importCard" class="panel import-card" style="background:white;border:1px solid var(--line);border-radius:16px;padding:22px">
@@ -165,6 +165,28 @@ function geometry(c){const scale=Math.min(1,1684/c.width),v=canvas(c.width*scale
 function crop(c,g,x1,x2,y1,y2,clean=true){const kx=c.width/g.w,ky=c.height/g.h,margin=3,xx=x1+margin,ww=Math.max(8,x2-x1-2*margin),hh=Math.max(8,y2-y1-2*margin);const factor=Math.max(1,Math.min(3,650/(ww*kx)));const out=canvas(ww*kx*factor,hh*ky*factor);const ctx=out.getContext("2d",{willReadFrequently:true});ctx.fillStyle="#fff";ctx.fillRect(0,0,out.width,out.height);ctx.setTransform(factor, -g.s*ky/kx*factor,0,factor,-xx*kx*factor,-(y1+margin+g.s*(xx-g.xc))*ky*factor+g.s*ky/kx*factor*xx*kx);ctx.drawImage(c,0,0);ctx.resetTransform();
  return cellFromCanvas(out);
 }
+// Repérer les lignes de caractères lorsque les filets du tableau sont incomplets.
+function textBands(p,w,h){
+ const groups=[];
+ for(let y=0;y<Math.min(h,Math.floor(w*.46));y++){
+   let n=0,run=0,longest=0;
+   for(let x=Math.floor(w*.19);x<w*.81;x++){
+     const k=4*(y*w+x);
+     if(.299*p[k]+.587*p[k+1]+.114*p[k+2]<185){n++;longest=Math.max(longest,++run);}else run=0;
+   }
+   if(n<w*.022||n>w*.445||longest>w*.28)continue;
+   const last=groups.at(-1);
+   if(last&&y-last[1]<=Math.max(2,w*.008))last[1]=y;else groups.push([y,y]);
+ }
+ const g=groups.filter(([a,b])=>b-a>w*.023&&b-a<w*.135);
+ if(g.length<2||g.length>3||g[0][0]>w*.11)return null;
+ const step=(g[1][0]+g[1][1]-g[0][0]-g[0][1])/2;
+ if(step<w*.075||step>w*.19)return null;
+ if(g.length===3&&Math.abs(g[2][0]-g[1][0]-step)>step*.36)return null;
+ const bands=g.map(([a,b])=>[Math.max(0,a/w-.012),Math.min(.46,b/w+.014)]);
+ if(g.length===2)bands.push([Math.min(.43,bands[1][1]+.009),.46]);
+ return bands;
+}
 function cellFromCanvas(out){
  const ctx=out.getContext("2d",{willReadFrequently:true});
  const data=ctx.getImageData(0,0,out.width,out.height),p=data.data,w=out.width,h=out.height;let blue=0,yellow=0;for(let i=0;i<p.length;i+=4){let r=p[i],g=p[i+1],b=p[i+2];if(b>r+22&&g>r+12&&b>100)blue++;if(r>185&&g>180&&b<130&&b+70<Math.min(r,g))yellow++;}
@@ -173,7 +195,7 @@ function cellFromCanvas(out){
  // Leur hauteur est proportionnelle à la largeur de la colonne.
  // Ne jamais élargir le cadrage vers les répétitions sous parenthèses.
  const upperRows=[];
- const bands=detectUpperFrames(p,w,h);
+ const bands=detectUpperFrames(p,w,h)||textBands(p,w,h);
  const chosen=bands||[[.025,.148],[.165,.31],[.315,.465]];
  const topBlock=canvas(w,Math.min(h,Math.round(w*(bands?bands[2][1]+.01:.47)))),tb=topBlock.getContext("2d");tb.drawImage(out,0,0,w,topBlock.height,0,0,w,topBlock.height);
  const upperThumb=topBlock.toDataURL("image/png");
@@ -354,15 +376,35 @@ function isolateTime(src,side){
  return out;
 }
 async function readUpperCell(cell){
+ const result=await readTimeRows(cell);
+ const x=result.x;
+ if(x.status==="unknown"&&(cell.hasInk.some(Boolean)||pairs(result.raw).length)){
+   x.status="work";x.needsCheck=true;
+   x.note="Présence détectée. "+(x.ranges.length?"Confirme les horaires proposés. ":"Complète les horaires. ")+x.note;
+ }
+ return result;
+}
+// Deuxième lecture à une autre taille, avec un jeu de caractères numérique.
+function resizeTimeLine(src){
+ const scale=Math.min(1.6,64/src.height),out=canvas(src.width*scale+24,src.height*scale+16),ctx=out.getContext("2d");
+ ctx.fillStyle="white";ctx.fillRect(0,0,out.width,out.height);
+ ctx.imageSmoothingQuality="high";ctx.drawImage(src,12,8,out.width-24,out.height-16);return out;
+}
+async function readTimeRows(cell){
  const rows=cell.upperRows;
  const cleanFirst=prepareTimeBand(rows[1]?.image),cleanSecond=prepareTimeBand(rows[2]?.image);
  const hasFirst=!!cleanFirst,hasSecond=!!cleanSecond;
  const empty=!cell.hasInk.some(Boolean)&&!hasFirst&&!hasSecond;
- if(empty&&cell.colors.blue>.07)return {x:{status:"rest",ranges:[],note:"Repos"},raw:"Aucune plage travaillée"};
- if(empty&&cell.colors.yellow>.025)return {x:{status:"holiday",ranges:[],note:"Récupération présumée"},raw:"Zone jaune sans plage travaillée"};
  const complete=await recognize(cell.upperThumb,"6");
- const numeric="0123456789.:-,hHOIlJ";
  const lines=complete.split(/\r?\n/).filter(t=>pairs(t).length===1);
+ if(empty&&!lines.length&&cell.colors.blue>.07)return {x:{status:"rest",ranges:[],note:"Repos"},raw:"Aucune plage travaillée"};
+ if(empty&&!lines.length&&cell.colors.yellow>.025)return {x:{status:"holiday",ranges:[],note:"Récupération présumée"},raw:"Zone jaune sans plage travaillée"};
+ const numeric="0123456789.:-,hHOIlJ";
+ if(!hasFirst&&!hasSecond&&lines.length===1){
+   const proposal=endpointsFromUpper(lines[0],"",false);
+   proposal.status="unknown";proposal.note="Une plage lue dans le bloc supérieur.";
+   return {x:proposal,raw:complete};
+ }
  if(!hasSecond&&lines.length>=2){
    const proposal=endpointsFromUpper(lines[0],lines[1],true);
    proposal.status="unknown";proposal.note="Deux plages visibles dans le bloc, mais cadrage incomplet : vérifier l’heure de fin.";
@@ -391,6 +433,17 @@ async function readUpperCell(cell){
    vote(votesA,edgeTime(first,"first"));vote(votesB,edgeTime(hasSecond?second:first,"last"));
    const readPair=async (label,transform)=>{const a=await recognize(transform(cleanFirst),"7",numeric),b=hasSecond?await recognize(transform(endImage),"7",numeric):a;vote(votesA,edgeTime(a,"first"));vote(votesB,edgeTime(b,"last"));details.push(label+" : "+a+" / "+b);};
    await readPair("Zoom sans grille + contraste",c=>c);
+   // Contrôle indépendant de la ligne du matin et de la dernière ligne.
+   // Écarter une lecture qui contredit l’ordre des plages.
+   if(hasSecond||votesA.length<2||votesB.length<2){
+     const a=await recognize(resizeTimeLine(cleanFirst),"7","0123456789.:-,");
+     const b=hasSecond?await recognize(resizeTimeLine(endImage),"7","0123456789.:-,"):a;
+     const pa=pairs(a),pb=pairs(b);
+     if(pa.length===1&&pb.length===1&&(!hasSecond||pa[0][1]<=pb[0][0])){
+       vote(votesA,pa[0][0]);vote(votesB,pb[0][1]);
+     }
+     details.push("Contrôle numérique "+a+" / "+b);
+   }
    const rank=v=>[...new Set(v)].sort((a,b)=>v.filter(n=>n===b).length-v.filter(n=>n===a).length);
    const agreed=v=>v.length>=2&&v.every(n=>n===v[0]);
    // Si un doute persiste, confronter le résultat à une binarisation puis
@@ -413,7 +466,9 @@ async function readUpperCell(cell){
    const strong=v=>{const r=rank(v),n=v.filter(x=>x===r[0]).length,m=v.filter(x=>x===r[1]).length;return agreed(v)||n>=3&&n-m>=2;};
    const begin=best(votesA),end=best(votesB);
    let x=endpointsFromUpper(first,second,hasSecond,{begin,end});
-   if(!strong(votesA)||!strong(votesB)){
+   if(hasSecond&&Number.isFinite(end)&&[first,lines.length===2?lines[0]:""].some(t=>pairs(t).some(r=>r[1]>=end))){
+     x.status="unknown";x.note="La fin de journée est incohérente avec la première ligne. Vérifie la dernière heure.";
+   }else if(!strong(votesA)||!strong(votesB)){
      x.status="unknown";x.note="Horaires à confirmer : "+(rank(votesA).map(clock).join(" / ")||"début illisible")+" → "+(rank(votesB).map(clock).join(" / ")||"fin illisible")+". Seules les lignes du haut sont utilisées.";
    }else if(x.status==="work")x.note="Lectures concordantes ou majorité renforcée après zoom. Vérifier les heures sur le document.";
    return {x,raw:"Cadrage : "+(cell.frameDetected?"bordures détectées":"modèle de secours")+"\nBloc supérieur : "+complete+"\nCadre supérieur 1 : "+first+"\nCadre supérieur 2 : "+second+"\n"+details.join("\n")};
@@ -453,7 +508,7 @@ async function processPage(base,label,pdfPage=null,content=null){
    status("ocrStatus",label+" · collaborateur "+(i+1)+"/"+(g.rows.length-1)+" · "+DAYS[d]);$("progress").value=0;
    const cell=crop(c,g,g.cols[d],g.cols[d+1],y1,y2);
    const {x,raw}=await readUpperCell(cell);
-   cells.push({...x,lunch:guessLunch(x.ranges),raw,thumb:cell.thumb});
+   cells.push({...x,lunch:x.needsCheck&&cell.hasInk.every(Boolean)?"required":guessLunch(x.ranges),raw,thumb:cell.thumb});
   }
   candidates.push({name,source:label,cells,selected:true,nameThumb:nm.thumb});
  }
@@ -473,9 +528,9 @@ function renderReview(){
  $("review").hidden=!candidates.length;$("diagnostic").hidden=!diagnostics.length;$("reviewStatus").hidden=true;
  $("diag").innerHTML=diagnostics.map(d=>'<div class="person"><strong>'+esc(d.label)+'</strong><p>'+esc(d.message)+' · rotation '+d.rotation+'°</p><img alt="Page orientée" style="width:100%" src="'+d.thumb+'"><pre>'+esc(d.header)+'</pre></div>').join("");
  if(inferredWeek&&!$("weekDate").value&&!mixedWeek){$("weekDate").value=inferredWeek;renderDays();}
- const uncertain=candidates.reduce((n,p)=>n+p.cells.filter(d=>d.status==="unknown").length,0);
+ const uncertain=candidates.reduce((n,p)=>n+p.cells.filter(d=>(d.status==="unknown"||d.needsCheck)).length,0);
  $("reviewCount").textContent=candidates.length+" collaborateur(s) · "+uncertain+" case(s) à vérifier";
- $("preview").innerHTML=candidates.map((p,i)=>{const n=p.cells.filter(d=>d.status==="unknown").length;const auto=!n&&p.name.trim()&&$("format").value==="weekly"&&!mixedWeek;return '<details class="review-person" '+(i===0?"open":"")+'><summary><strong>'+esc(p.name||"Nom à corriger")+'</strong><span class="pill" data-review-badge="'+i+'">'+(n?n+" à vérifier":auto?"Lu automatiquement":"À contrôler")+'</span></summary><div class="review-inner"><div class="review-controls"><label class="check"><input type="checkbox" data-select="'+i+'" checked>Inclure</label><label class="check"><input type="checkbox" data-confirm="'+i+'" '+(auto?"checked":"")+'>Accepter ces horaires</label></div><label>Nom du collaborateur</label><input data-name="'+i+'" value="'+esc(p.name)+'" placeholder="Nom à corriger"><details class="subtle-details"><summary>Nom sur le document</summary><p class="muted">'+esc(p.source)+'</p>'+(p.nameThumb?'<img alt="Nom source" style="max-width:230px;width:100%" src="'+p.nameThumb+'">':"")+'</details><div class="cellgrid">'+p.cells.map((d,j)=>'<details class="cell '+(d.status==="unknown"?"invalid":"")+'" '+(d.status==="unknown"?"open":"")+'><summary><strong>'+DAYS[j]+'</strong><span data-cell-summary="'+i+'-'+j+'">'+esc(d.status==="work"?rangeText(d.ranges):statusLabel[d.status])+'</span></summary>'+(d.thumb?'<img alt="Cellule du '+DAYS[j]+'" src="'+d.thumb+'">':"")+'<label>Situation</label><select data-r="'+i+'" data-d="'+j+'" data-field="status">'+options(d.status)+'</select><label>Début – fin</label><input data-r="'+i+'" data-d="'+j+'" data-field="ranges" value="'+esc(rangeText(d.ranges))+'" placeholder="10:00-18:00"><label>Repas</label><select data-r="'+i+'" data-d="'+j+'" data-field="lunch">'+lunchOptions(d.lunch)+'</select>'+(d.status==="unknown"?'<p class="warningtext">'+esc(d.note||"")+'</p>':"")+(d.raw?'<details><summary>Texte OCR</summary><pre>'+esc(d.raw)+'</pre></details>':"")+'</details>').join("")+'</div></div></details>';}).join("");
+ $("preview").innerHTML=candidates.map((p,i)=>{const n=p.cells.filter(d=>(d.status==="unknown"||d.needsCheck)).length;const auto=!n&&p.name.trim()&&$("format").value==="weekly"&&!mixedWeek;return '<details class="review-person" '+(i===0?"open":"")+'><summary><strong>'+esc(p.name||"Nom à corriger")+'</strong><span class="pill" data-review-badge="'+i+'">'+(n?n+" à vérifier":auto?"Lu automatiquement":"À contrôler")+'</span></summary><div class="review-inner"><div class="review-controls"><label class="check"><input type="checkbox" data-select="'+i+'" checked>Inclure</label><label class="check"><input type="checkbox" data-confirm="'+i+'" '+(auto?"checked":"")+'>Accepter ces horaires</label></div><label>Nom du collaborateur</label><input data-name="'+i+'" value="'+esc(p.name)+'" placeholder="Nom à corriger"><details class="subtle-details"><summary>Nom sur le document</summary><p class="muted">'+esc(p.source)+'</p>'+(p.nameThumb?'<img alt="Nom source" style="max-width:230px;width:100%" src="'+p.nameThumb+'">':"")+'</details><div class="cellgrid">'+p.cells.map((d,j)=>'<details class="cell '+((d.status==="unknown"||d.needsCheck)?"invalid":"")+'" '+((d.status==="unknown"||d.needsCheck)?"open":"")+'><summary><strong>'+DAYS[j]+'</strong><span data-cell-summary="'+i+'-'+j+'">'+esc(d.status==="work"?(rangeText(d.ranges)||"Travail · heures à saisir"):statusLabel[d.status])+'</span></summary>'+(d.thumb?'<img alt="Cellule du '+DAYS[j]+'" src="'+d.thumb+'">':"")+'<label>Situation</label><select data-r="'+i+'" data-d="'+j+'" data-field="status">'+options(d.status)+'</select><label>Début – fin</label><input data-r="'+i+'" data-d="'+j+'" data-field="ranges" value="'+esc(rangeText(d.ranges))+'" placeholder="10:00-18:00"><label>Repas</label><select data-r="'+i+'" data-d="'+j+'" data-field="lunch">'+lunchOptions(d.lunch)+'</select>'+((d.status==="unknown"||d.needsCheck)?'<p class="warningtext">'+esc(d.note||"")+'</p>':"")+(d.raw?'<details><summary>Texte OCR</summary><pre>'+esc(d.raw)+'</pre></details>':"")+'</details>').join("")+'</div></div></details>';}).join("");
  if(candidates.length&&activeView==="imports")$("review").scrollIntoView({block:"start",behavior:"smooth"});
 }
 $("preview").addEventListener("change",e=>{const el=e.target;if(el.dataset.confirm!==undefined){const i=el.dataset.confirm;document.querySelector('[data-review-badge="'+i+'"]').textContent=el.checked?"Contrôlé":"À contrôler";return;}
