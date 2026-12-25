@@ -32,7 +32,7 @@
 </style>
 </head>
 <body>
-<header class="app-header"><div class="head-inner"><div class="brand"><div class="brand-mark" aria-hidden="true"></div><h1>ShiftPilot <span style="color:var(--accent)">AI</span></h1><span class="version">4.3</span></div><nav class="nav" aria-label="Navigation principale" role="tablist"><button role="tab" data-view="imports" aria-controls="imports" aria-selected="true">Importer</button><button role="tab" data-view="planning" aria-controls="planning" aria-selected="false">Planning</button><button role="tab" data-view="team" aria-controls="team" aria-selected="false">Équipe</button></nav></div></header>
+<header class="app-header"><div class="head-inner"><div class="brand"><div class="brand-mark" aria-hidden="true"></div><h1>ShiftPilot <span style="color:var(--accent)">AI</span></h1><span class="version">4.4</span></div><nav class="nav" aria-label="Navigation principale" role="tablist"><button role="tab" data-view="imports" aria-controls="imports" aria-selected="true">Importer</button><button role="tab" data-view="planning" aria-controls="planning" aria-selected="false">Planning</button><button role="tab" data-view="team" aria-controls="team" aria-selected="false">Équipe</button></nav></div></header>
 <main>
 <section id="imports" role="tabpanel">
 <div id="importCard" class="panel import-card" style="background:white;border:1px solid var(--line);border-radius:16px;padding:22px">
@@ -49,7 +49,7 @@
 <section id="planning" class="panel" role="tabpanel" hidden><div id="controls" class="plan-toolbar"><button id="generate">Générer le jour</button><button id="validate" class="secondary" disabled>Valider</button><details id="planMore"><summary>Autres actions</summary><div class="more-actions"><button id="generateWeek" class="secondary">Générer la semaine</button><button id="export" class="secondary" disabled>CSV</button><button id="print" class="secondary" disabled>Imprimer</button></div></details></div><div id="planStatus" class="status" role="status" hidden></div><div id="results"></div></section>
 <section id="team" class="panel" role="tabpanel" hidden><div class="section-title"><h2>Équipe</h2><button id="addPerson" class="secondary">+ Ajouter</button></div><div id="staff"></div>
 <details id="manual" class="subtle-details"><summary>Ajouter ou corriger un collaborateur</summary><form id="form"><div class="grid"><div><label for="name">Nom</label><input id="name" required placeholder="Nom du collaborateur"></div><div><label for="dayStatus">Situation du jour</label><select id="dayStatus"><option value="work">Travail</option><option value="rest">Repos</option><option value="holiday">Férié / absence</option><option value="unknown">À vérifier</option></select></div><div><label for="ranges">Horaires (séparés par ;)</label><input id="ranges" placeholder="10:00-13:00; 14:00-18:30" value="10:00-18:30"></div><div><label for="lunch">Déjeuner</label><select id="lunch"><option value="required">Obligatoire (1 h)</option><option value="none">Aucun déjeuner</option></select></div></div><div class="row"><button type="submit">Enregistrer</button></div></form><div id="manualStatus" hidden class="status" role="status"></div></details>
-<details class="subtle-details"><summary>Règles et paramètres</summary><p class="muted" style="margin:9px 0">Déjeuners de 12 h à 15 h, répartis selon les équipes et les horaires. Services 10 h–18 h : 12 h ; 10 h–20 h : 14 h si déjeuner requis. Break de 20 min entre H−2 et H−1, sans chevauchement.</p><p class="muted">Équipe A : Franck, Luc, Ludovic, Saliou. Équipe B : Xavier, Sébastien, Jérôme, Thania, Mathieu, Johan.</p><label class="check"><input id="allowDoubleA" type="checkbox" checked>Double départ exceptionnel de l’équipe A à 12 h ou 14 h.</label><button class="danger" id="clear" style="margin-top:10px">Effacer la semaine</button></details></section>
+<details class="subtle-details"><summary>Règles et paramètres</summary><p class="muted" style="margin:9px 0">Sous FNAC, une seule ligne indique un service sans déjeuner. Deux lignes indiquent un déjeuner de 1 h. Tu peux modifier ce choix. Les repas se répartissent entre 12 h et 15 h selon les équipes et les horaires. Si un déjeuner est prévu, il a lieu à 12 h pour 10 h–18 h et à 14 h pour 10 h–20 h. Break de 20 min entre H−2 et H−1, sans chevauchement.</p><p class="muted">Équipe A : Franck, Luc, Ludovic, Saliou. Équipe B : Xavier, Sébastien, Jérôme, Thania, Mathieu, Johan.</p><label class="check"><input id="allowDoubleA" type="checkbox" checked>Double départ exceptionnel de l’équipe A à 12 h ou 14 h.</label><button class="danger" id="clear" style="margin-top:10px">Effacer la semaine</button></details></section>
 <footer class="foot">Données conservées dans cet onglet. Exporte avant de fermer.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -76,7 +76,8 @@ function pairs(s){const re=new RegExp("(^|[^0-9A-Za-z])("+TOKEN+")\\s*[-–—à
 function uniqueRanges(r){return [...new Map(r.map(x=>[x.join(":"),x])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);}
 function validRanges(rs){return rs.length>0&&rs.every((r,i)=>r[0]>=0&&r[1]<1440&&r[1]>r[0]&&(!i||rs[i-1][1]<=r[0]))&&rs.at(-1)[1]-rs[0][0]<=960;}
 function parseManual(v){const parts=v.split(";").map(s=>s.trim()).filter(Boolean);const all=parts.map(p=>{const m=/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/.exec(p);return m?[time(m[1]),time(m[2])]:[NaN,NaN];}).sort((a,b)=>a[0]-b[0]);return validRanges(all)?all:null;}
-function guessLunch(rs){return rs.length&&rs.at(-1)[1]-rs[0][0]>360&&rs[0][0]<780?"required":"none";}
+// Compter les plages du document avant de ramener la journée à son amplitude.
+function lunchFromLines(count){return count>=2?"required":"none";}
 function peaks(scores,threshold,gap=4){
  let out=[]; for(let i=0;i<scores.length;i++){if(scores[i]<threshold)continue;let j=i,b=i;while(j+1<scores.length&&scores[j+1]>=threshold){j++;if(scores[j]>scores[b])b=j;}if(out.length&&b-out.at(-1)<gap){if(scores[b]>scores[out.at(-1)])out[out.length-1]=b;}else out.push(b);i=j;}return out;
 }
@@ -271,6 +272,39 @@ function detectUpperFrames(p,w,h){
 }
 async function getWorker(){if(worker)return worker;if(!window.Tesseract)throw Error("Tesseract non chargé : vérifie la connexion.");worker=await Tesseract.createWorker("fra",1,{logger:m=>{if(m.status==="recognizing text"&&Number.isFinite(m.progress))$("progress").value=m.progress;}});return worker;}
 async function recognize(c,psm="6",whitelist=""){if(stop)throw Error("Analyse interrompue.");let w=await getWorker();await w.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:whitelist});const r=await w.recognize(c);return r.data.text||"";}
+// Le modèle français reste chargé pour les noms et les libellés. Un modèle
+// complémentaire, utilisé uniquement pour les chiffres, est partagé par le lot.
+let digitWorker=null,digitUnavailable=false;
+async function startDigitWorker(){
+ // Sur un réseau lent, reprendre la lecture avec le modèle déjà disponible.
+ let timer,expired=false;
+ try{
+   return await new Promise((resolve,reject)=>{
+     timer=setTimeout(()=>reject(Error("Modèle complémentaire indisponible.")),15000);
+     Tesseract.createWorker("eng",1,{
+       langPath:"https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@4.1.0",
+       gzip:false,cachePath:"shiftpilot-numeric-4.1.0",errorHandler:reject
+     }).then(w=>{if(expired)w.terminate().catch(()=>{});else resolve(w);},reject);
+   });
+ }finally{clearTimeout(timer);expired=true;}
+}
+async function readDigits(c,psm,whitelist){
+ if(stop)throw Error("Analyse interrompue.");
+ if(!digitUnavailable){
+   try{
+     if(!digitWorker)digitWorker=await startDigitWorker();
+     if(!stop){
+       await digitWorker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:whitelist});
+       return (await digitWorker.recognize(c)).data.text||"";
+     }
+   }catch(e){digitUnavailable=true;}
+ }
+ return recognize(c,psm,whitelist);
+}
+async function releaseWorkers(){
+ for(const w of [digitWorker,worker])if(w)try{await w.terminate();}catch(e){}
+ digitWorker=worker=null;digitUnavailable=false;
+}
 async function headerText(c){let t=canvas(Math.min(1800,c.width),Math.min(1800,c.width)*c.height/c.width*.20);t.getContext("2d").drawImage(c,0,0,c.width,c.height*.20,0,0,t.width,t.height);return recognize(t,"6");}
 function dateFromText(t){const m=/\bDu\s*(\d{1,2})[/.](\d{1,2})[/.](\d{4})/i.exec(t);if(!m)return "";const s=m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");return mondayOK(s)?s:"";}
 function noteWeek(date){if(date){if(inferredWeek&&inferredWeek!==date)mixedWeek=true;inferredWeek=inferredWeek||date;}}
@@ -286,12 +320,29 @@ function pdfWords(content,viewport){return content.items.filter(i=>i.str&&i.tran
 function digitalCrop(words,c,g,x1,x2,y1,y2){if(!words||!words.length)return "";const sx=g.w/c.width,sy=g.h/c.height;const list=words.map(p=>({text:p.text,x:p.x*sx,y:p.y*sy})).filter(p=>p.x>=x1&&p.x<x2&&p.y-g.s*(p.x-g.xc)>=y1&&p.y-g.s*(p.x-g.xc)<y2).sort((a,b)=>a.y-b.y||a.x-b.x);let lines=[];for(let p of list){let last=lines.at(-1);if(!last||Math.abs(last.y-p.y)>7)lines.push({y:p.y,items:[p]});else last.items.push(p);}return lines.map(l=>l.items.sort((a,b)=>a.x-b.x).map(p=>p.text).join(" ")).join("\n");}
 function imageFromFile(f){return new Promise((resolve,reject)=>{let u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const scale=Math.min(1,3400/Math.max(im.naturalWidth,im.naturalHeight)),c=canvas(im.naturalWidth*scale,im.naturalHeight*scale);c.getContext("2d").drawImage(im,0,0,c.width,c.height);resolve(c);}finally{URL.revokeObjectURL(u);}};im.onerror=()=>{URL.revokeObjectURL(u);reject(Error("Image illisible : "+f.name));};im.src=u;});}
 function pageThumb(c){const t=canvas(Math.min(1000,c.width),Math.min(1000,c.width)*c.height/c.width);t.getContext("2d").drawImage(c,0,0,t.width,t.height);return t.toDataURL("image/jpeg",.65);}
-// Parse the two visible lines separately. Intermediate hours can help check OCR,
-// but are never imported or used for scheduling.
+// Dans une bande horaire seulement, récupérer les séparateurs effacés par le scan.
+// Exiger les deux groupes de minutes et refuser les découpages ambigus.
+function rowPairs(text){
+ const str=normalize(text).replace(/[‐‑‒﹣~_]/g,"-").replace(/[·•]/g,".");
+ const direct=pairs(str);
+ if(direct.length)return direct;
+ const s=str.trim().replace(/^[|[(\s]+|[\])|\s]+$/g,"")
+   .replace(/[Oo]/g,"0").replace(/[IlJ]/g,"1").replace(/\s/g,"");
+ if(!/^[\d:.,;hH-]{6,12}$/.test(s))return [];
+ const results=[];
+ for(let split=3;split<=Math.min(5,s.length-3);split++){
+   const left=s.slice(0,split),right=s.slice(split).replace(/^-/,"");
+   if(!/^\d{1,2}[:.,;hH-]?\d{2}$/.test(left)||!/^\d{1,2}[:.,;hH-]?\d{2}$/.test(right))continue;
+   const a=timeToken(left),b=timeToken(right);
+   if(b>a&&b-a<=960)results.push([a,b]);
+ }
+ return results.length===1?results:[];
+}
 function edgeTime(text,side){
  // Le trait central sépare les heures : on ignore entièrement la valeur de l’autre côté.
  let str=normalize(text).trim().replace(/^[^0-9OIlJ]+/,"").replace(/[^0-9OIlJhH]+$/,"");
- const pair=pairs(str);if(pair.length===1)return pair[0][side==="first"?0:1];
+ const pair=rowPairs(str);if(pair.length===1)return pair[0][side==="first"?0:1];
+ if(pair.length>1)return NaN;
  const parts=str.split(/\s*-\s*/).filter(Boolean);
  if(parts.length>=2){
    const a=timeToken(parts[0]),b=timeToken(parts.at(-1));
@@ -305,7 +356,7 @@ function endpointsFromUpper(first,second,hasSecond,override={}){
  if(!Number.isFinite(begin)||!Number.isFinite(end))return {status:"unknown",ranges:[],note:"Début ou fin non lisible dans les cadres du haut : corriger manuellement."};
  if(end<=begin||end-begin>960)return {status:"unknown",ranges:[],note:"Horaires incohérents dans les cadres du haut : vérifier."};
  const ranges=[[begin,end]];
- return {status:begin%5===0&&end%5===0?"work":"unknown",ranges,note:begin%5===0&&end%5===0?"Début et fin uniquement. Déjeuner à vérifier.":"Minutes inhabituelles : vérifier."};
+ return {status:begin%5===0&&end%5===0?"work":"unknown",ranges,note:begin%5===0&&end%5===0?"Début et fin uniquement.":"Minutes inhabituelles à vérifier."};
 }
 // Variante de contraste indépendante, sans modifier la géométrie des bandes.
 function contrastBand(src){
@@ -334,14 +385,14 @@ function prepareTimeBand(src){
  }
  // Les bordures verticales se trouvent aux extrémités, pas dans les heures.
  for(let x=left;x<right;x++){
-   if(x>left+bw*.16&&x<right-bw*.16)continue;
+   if(x>left+bw*.10&&x<right-bw*.10)continue;
    let run=0,max=0;
    for(let y=top;y<bottom;y++){if(gray[y*w+x]<200){run++;max=Math.max(max,run);}else run=0;}
-   if(max>bh*.52)for(let y=top;y<bottom;y++)gray[y*w+x]=255;
+   if(max>bh*.83)for(let y=top;y<bottom;y++)gray[y*w+x]=255;
  }
  // Masquer la petite marge latérale où peuvent subsister des bordures.
  let x0=w,x1=0,y0=h,y1=0,n=0;
- const l=left+Math.round(bw*.075),r=right-Math.round(bw*.075);
+ const l=left+Math.round(bw*.055),r=right-Math.round(bw*.055);
  for(let y=top;y<bottom;y++)for(let x=l;x<r;x++)if(gray[y*w+x]<150){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);n++;}
  if(n<bw*bh*.003||x1-x0<bw*.12||y1-y0<5)return null;
  // Boîte englobante + marge : zoom local sur les caractères, sans étendre
@@ -359,6 +410,33 @@ function inverseBand(src){
  const d=ctx.getImageData(0,0,out.width,out.height);for(let i=0;i<d.data.length;i+=4){d.data[i]=255-d.data[i];d.data[i+1]=255-d.data[i+1];d.data[i+2]=255-d.data[i+2];}
  ctx.putImageData(d,0,0);return out;
 }
+// Rattraper une impression pâle ou une ombre en comparant chaque pixel au
+// fond de son voisinage. La somme intégrale évite de rescanner chaque fenêtre.
+function localTimeBand(src){
+ if(!src)return null;
+ const w=src.width,h=src.height,stride=w+1,rad=Math.max(6,Math.round((h-36)*.32));
+ const d=src.getContext("2d").getImageData(0,0,w,h),p=d.data;
+ const light=new Uint8Array(w*h),sum=new Uint32Array(stride*(h+1));
+ for(let y=0;y<h;y++){
+   let total=0;
+   for(let x=0;x<w;x++){
+     const k=y*w+x,b=k*4;
+     light[k]=Math.round(.299*p[b]+.587*p[b+1]+.114*p[b+2]);total+=light[k];
+     sum[(y+1)*stride+x+1]=sum[y*stride+x+1]+total;
+   }
+ }
+ for(let y=18;y<h-18;y++){
+   const y0=Math.max(18,y-rad),y1=Math.min(h-18,y+rad+1);
+   for(let x=18;x<w-18;x++){
+     const x0=Math.max(18,x-rad),x1=Math.min(w-18,x+rad+1);
+     const avg=(sum[y1*stride+x1]-sum[y0*stride+x1]-sum[y1*stride+x0]+sum[y0*stride+x0])/((x1-x0)*(y1-y0));
+     const k=y*w+x,b=k*4;
+     p[b]=p[b+1]=p[b+2]=255-10*Math.max(0,avg-light[k]-5);
+   }
+ }
+ const out=canvas(w,h);out.getContext("2d").putImageData(d,0,0);
+ return prepareTimeBand(out);
+}
 function isolateTime(src,side){
  const w=src.width,h=src.height,p=src.getContext("2d").getImageData(0,0,w,h).data;
  let x0=w,x1=0,y0=h,y1=0;const top=new Int32Array(w).fill(h),bottom=new Int32Array(w).fill(-1);
@@ -366,6 +444,18 @@ function isolateTime(src,side){
  if(x1<=x0||y1<=y0)return null;
  const width=x1-x0+1,height=y1-y0+1,parts=[];
  for(let x=x0;x<=x1;){if(bottom[x]<0){x++;continue;}let a=x,t=h,b=0;while(x<=x1&&bottom[x]>=0){t=Math.min(t,top[x]);b=Math.max(b,bottom[x]);x++;}let z=x-1,c=(a+z)/2;if(c>x0+width*.34&&c<x0+width*.62&&b-t<height*.34&&z-a>=2&&(z-a)>=(b-t)*1.1)parts.push({a,z,c});}
+ // Un tiret peut toucher les deux zéros. Repérer le trait fin au milieu
+ // des chiffres, ou une vraie séparation blanche si le tiret s'est effacé.
+ if(!parts.length){
+   const middle=x=>bottom[x]<0||(top[x]>y0+height*.24&&bottom[x]<y0+height*.79&&bottom[x]-top[x]<height*.34);
+   for(let x=x0;x<=x1;){
+     if(!middle(x)){x++;continue;}
+     const a=x;let ink=0;
+     while(x<=x1&&middle(x)){if(bottom[x]>=0)ink++;x++;}
+     const z=x-1,c=(a+z)/2;
+     if(c>x0+width*.38&&c<x0+width*.60&&(ink>=height*.12||z-a>=height*.15))parts.push({a,z,c});
+   }
+ }
  if(!parts.length)return null;
  const dash=parts.sort((a,b)=>Math.abs(a.c-(x0+x1)/2)-Math.abs(b.c-(x0+x1)/2))[0];
  const a=side==="first"?x0:dash.z+1,b=side==="first"?dash.a-1:x1;
@@ -375,121 +465,135 @@ function isolateTime(src,side){
  ctx.drawImage(src,a,y0,b-a+1,height,pad,pad,out.width-2*pad,out.height-2*pad);
  return out;
 }
+// Les horaires sont lus dans les deux bandes sous le libellé, jamais dans le
+// récapitulatif du bas. Une ligne visible reste un service même si l'OCR échoue.
 async function readUpperCell(cell){
- const result=await readTimeRows(cell);
+ const complete=await recognize(cell.upperThumb,"6");
+ const lines=complete.split(/\r?\n/).filter(t=>rowPairs(t).length===1);
+ const bands=[];
+ for(let i=0;i<2;i++){
+   const row=cell.upperRows[i+1];
+   if(!row)continue;
+   const source=row.image;
+   const clean=prepareTimeBand(source)||localTimeBand(source);
+   if(clean||cell.hasInk[i])bands.push({source,clean:clean||source});
+ }
+ // Compter les emplacements physiques, jamais les résultats des différentes
+ // passes OCR. Un bloc avec deux plages mais une découpe manquante est à relire.
+ const count=Math.max(bands.length,Math.min(2,lines.length));
+ if(!count)return readAbsence(cell);
+ let result;
+ if(count!==bands.length){
+   const proposal=endpointsFromUpper(lines[0],lines[1],count===2);
+   proposal.status="unknown";proposal.note="Cadrage incomplet. Vérifie le début et la fin du service.";
+   result={x:proposal,raw:complete};
+ }else result=await readTimeRows(bands,lines,complete,cell.frameDetected);
  const x=result.x;
- if(x.status==="unknown"&&(cell.hasInk.some(Boolean)||pairs(result.raw).length)){
+ x.lineCount=count;
+ x.lunch=lunchFromLines(count);
+ if(x.status==="unknown"){
    x.status="work";x.needsCheck=true;
    x.note="Présence détectée. "+(x.ranges.length?"Confirme les horaires proposés. ":"Complète les horaires. ")+x.note;
  }
+ result.raw=(count===1?"1 ligne · Sans déjeuner":"2 lignes · Déjeuner de 1 h")+"\n"+result.raw;
  return result;
 }
 // Deuxième lecture à une autre taille, avec un jeu de caractères numérique.
-function resizeTimeLine(src){
- const scale=Math.min(1.6,64/src.height),out=canvas(src.width*scale+24,src.height*scale+16),ctx=out.getContext("2d");
+function resizeTimeLine(src,height=64,aspect=1){
+ const scale=Math.min(1.6,height/src.height),out=canvas(src.width*scale*aspect+20,src.height*scale+20),ctx=out.getContext("2d");
  ctx.fillStyle="white";ctx.fillRect(0,0,out.width,out.height);
- ctx.imageSmoothingQuality="high";ctx.drawImage(src,12,8,out.width-24,out.height-16);return out;
+ ctx.imageSmoothingQuality="high";ctx.drawImage(src,10,10,out.width-20,out.height-20);return out;
 }
-async function readTimeRows(cell){
- const rows=cell.upperRows;
- const cleanFirst=prepareTimeBand(rows[1]?.image),cleanSecond=prepareTimeBand(rows[2]?.image);
- const hasFirst=!!cleanFirst,hasSecond=!!cleanSecond;
- const empty=!cell.hasInk.some(Boolean)&&!hasFirst&&!hasSecond;
- const complete=await recognize(cell.upperThumb,"6");
- const lines=complete.split(/\r?\n/).filter(t=>pairs(t).length===1);
- if(empty&&!lines.length&&cell.colors.blue>.07)return {x:{status:"rest",ranges:[],note:"Repos"},raw:"Aucune plage travaillée"};
- if(empty&&!lines.length&&cell.colors.yellow>.025)return {x:{status:"holiday",ranges:[],note:"Récupération présumée"},raw:"Zone jaune sans plage travaillée"};
- const numeric="0123456789.:-,hHOIlJ";
- if(!hasFirst&&!hasSecond&&lines.length===1){
-   const proposal=endpointsFromUpper(lines[0],"",false);
-   proposal.status="unknown";proposal.note="Une plage lue dans le bloc supérieur.";
-   return {x:proposal,raw:complete};
- }
- if(!hasSecond&&lines.length>=2){
-   const proposal=endpointsFromUpper(lines[0],lines[1],true);
-   proposal.status="unknown";proposal.note="Deux plages visibles dans le bloc, mais cadrage incomplet : vérifier l’heure de fin.";
-   return {x:proposal,raw:"Bloc supérieur : "+complete};
- }
- if(hasFirst&&!hasSecond&&rows[2]?.ink>.005){
-   const rawSecond=await recognize(rows[2].image,"7");
-   if(pairs(rawSecond).length===1){
-     const rawFirst=await recognize(rows[1].image,"7");
-     const proposal=endpointsFromUpper(rawFirst,rawSecond,true);
-     proposal.status="unknown";proposal.note="Une seconde plage est visible mais la lecture nettoyée a échoué : confirmer les heures.";
-     return {x:proposal,raw:"Cadres bruts : "+rawFirst+" / "+rawSecond};
+async function readTimeRows(bands,lines,complete,framed){
+ const split=bands.length===2,first=bands[0],last=bands.at(-1),details=[];
+ const votesA=[],votesB=[];
+ const numeric="0123456789.:-,hH";
+ const vote=(v,n)=>{if(Number.isFinite(n))v.push(n);};
+ const rank=v=>[...new Set(v)].sort((a,b)=>v.filter(n=>n===b).length-v.filter(n=>n===a).length);
+ const agreed=v=>v.length>=2&&v.every(n=>n===v[0])&&v[0]%5===0;
+ const strong=v=>{
+   const [first,second]=rank(v),n=v.filter(x=>x===first).length,m=v.filter(x=>x===second).length;
+   return agreed(v)||n>=3&&n-m>=2;
+ };
+ // Les heures intermédiaires servent uniquement à repérer une contradiction.
+ const read=(a,b)=>{
+   const pa=rowPairs(a)[0],pb=split?rowPairs(b)[0]:pa;
+   if(split&&pa&&pb&&pa[1]>pb[0])return;
+   vote(votesA,edgeTime(a,"first"));vote(votesB,edgeTime(b,"last"));
+ };
+ if(lines.length===bands.length)read(lines[0],lines.at(-1));
+ const pass=async(label,transform,allowed=numeric)=>{
+   const a=await readDigits(transform(first),"7",allowed);
+   const b=split?await readDigits(transform(last),"7",allowed):a;
+   details.push(label+" · "+a.trim()+(split?" / "+b.trim():""));read(a,b);
+   return [a,b];
+ };
+ const [a,b]=await pass("Cadres",r=>r.source,"");
+ await pass("Zoom sans grille",r=>r.clean);
+ if(split||!agreed(votesA)||!agreed(votesB))await pass("Contrôle numérique",r=>resizeTimeLine(r.clean,56),"0123456789.:-,");
+ // Une divergence ou des minutes inhabituelles déclenchent les passes plus coûteuses.
+ if(!agreed(votesA)||!agreed(votesB))await pass("Noir et blanc",r=>contrastBand(r.clean));
+ if(!agreed(votesA)||!agreed(votesB))await pass("Contraste local",r=>localTimeBand(r.source)||inverseBand(contrastBand(r.clean)));
+ async function checkEdge(row,side,v){
+   if(strong(v))return;
+   // Conserver le contexte de la ligne tant qu'il aide à distinguer les
+   // chiffres ronds. Les scans ont parfois étiré les caractères en largeur.
+   for(const retry of [
+     ()=>resizeTimeLine(row.clean,70,.85),
+     ()=>resizeTimeLine(contrastBand(row.clean),76),
+     ()=>resizeTimeLine(row.source,102,1.25)
+   ]){
+     const t=await readDigits(retry(),"7","0123456789.:-");
+     vote(v,edgeTime(t,side));details.push("Proportions corrigées · "+t.trim());
+     if(strong(v))return;
+   }
+   const one=isolateTime(row.clean,side);
+   if(one){
+     for(const mode of ["7","13"]){
+       const t=await readDigits(mode==="7"?resizeTimeLine(one):one,mode,"0123456789.:,hH");
+       const n=timeToken(normalize(t).trim().replace(/^[^0-9]+|[^0-9hH]+$/g,""));
+       vote(v,n);details.push((side==="first"?"Début isolé":"Fin isolée")+" · "+t.trim());
+     }
+   }
+   if(!strong(v)){
+     const t=await readDigits(inverseBand(contrastBand(row.clean)),"7",numeric);
+     vote(v,edgeTime(t,side));details.push("Contraste inversé · "+t.trim());
    }
  }
- if(!hasSecond&&cell.hasInk[1]&&hasFirst){
-   return {x:{status:"unknown",ranges:[],note:"Deuxième ligne visible, fin à vérifier."},raw:complete};
+ await checkEdge(first,"first",votesA);
+ await checkEdge(last,"last",votesB);
+ const begin=rank(votesA)[0]??NaN,end=rank(votesB)[0]??NaN;
+ const x=endpointsFromUpper(a,b,split,{begin,end});
+ if(split&&Number.isFinite(end)&&[a,lines.length===2?lines[0]:""].some(t=>rowPairs(t).some(r=>r[1]>=end))){
+   x.status="unknown";x.note="La fin de journée est incohérente avec la première ligne. Vérifie la dernière heure.";
+ }else if(!strong(votesA)||!strong(votesB)||digitUnavailable&&(!agreed(votesA)||!agreed(votesB))){
+   // Sans deuxième modèle, des erreurs identiques peuvent se répéter à chaque zoom.
+   x.status="unknown";
+   x.note=(digitUnavailable?"Lecture de secours. ":"")+"Horaires à confirmer · "+(rank(votesA).map(clock).join(" / ")||"début illisible")+" → "+(rank(votesB).map(clock).join(" / ")||"fin illisible")+".";
  }
- const expected=hasSecond?2:hasFirst?1:0;
- const blockResult=expected&&lines.length===expected?endpointsFromUpper(lines[0],lines.at(-1),expected===2):null;
- if(hasFirst||hasSecond){
-   if(!hasFirst)return {x:{status:"unknown",ranges:[],note:"Première plage absente ou illisible : vérifier."},raw:complete};
-   const endImage=hasSecond?cleanSecond:cleanFirst,endRow=hasSecond?rows[2]:rows[1],votesA=[],votesB=[],details=[];
-   const vote=(v,n)=>{if(Number.isFinite(n))v.push(n);};
-   if(blockResult?.ranges.length){vote(votesA,blockResult.ranges[0][0]);vote(votesB,blockResult.ranges[0][1]);}
-   const first=await recognize(rows[1].image,"7"),second=hasSecond?await recognize(endRow.image,"7"):"";
-   vote(votesA,edgeTime(first,"first"));vote(votesB,edgeTime(hasSecond?second:first,"last"));
-   const readPair=async (label,transform)=>{const a=await recognize(transform(cleanFirst),"7",numeric),b=hasSecond?await recognize(transform(endImage),"7",numeric):a;vote(votesA,edgeTime(a,"first"));vote(votesB,edgeTime(b,"last"));details.push(label+" : "+a+" / "+b);};
-   await readPair("Zoom sans grille + contraste",c=>c);
-   // Contrôle indépendant de la ligne du matin et de la dernière ligne.
-   // Écarter une lecture qui contredit l’ordre des plages.
-   if(hasSecond||votesA.length<2||votesB.length<2){
-     const a=await recognize(resizeTimeLine(cleanFirst),"7","0123456789.:-,");
-     const b=hasSecond?await recognize(resizeTimeLine(endImage),"7","0123456789.:-,"):a;
-     const pa=pairs(a),pb=pairs(b);
-     if(pa.length===1&&pb.length===1&&(!hasSecond||pa[0][1]<=pb[0][0])){
-       vote(votesA,pa[0][0]);vote(votesB,pb[0][1]);
-     }
-     details.push("Contrôle numérique "+a+" / "+b);
-   }
-   const rank=v=>[...new Set(v)].sort((a,b)=>v.filter(n=>n===b).length-v.filter(n=>n===a).length);
-   const agreed=v=>v.length>=2&&v.every(n=>n===v[0]);
-   // Si un doute persiste, confronter le résultat à une binarisation puis
-   // à un négatif. L’inversion n’est jamais seule source de validation.
-   if(!agreed(votesA)||!agreed(votesB))await readPair("Noir et blanc",contrastBand);
-   if(!agreed(votesA)||!agreed(votesB))await readPair("Contraste inversé",c=>inverseBand(contrastBand(c)));
-   const readEdge=async (image,side,v)=>{
-     const one=isolateTime(image,side);if(!one)return;
-     for(const mode of ["8","13"]){
-       const t=await recognize(one,mode,numeric);
-       const n=timeToken(normalize(t).trim().replace(/^[^0-9OIlJ]+|[^0-9OIlJhH]+$/g,""));
-       vote(v,n);details.push("Heure isolée "+side+" ("+mode+") : "+t);
-     }
-   };
-   if(!agreed(votesA))await readEdge(cleanFirst,"first",votesA);
-   if(!agreed(votesB))await readEdge(endImage,"last",votesB);
-   const best=v=>rank(v)[0]??NaN;
-   // Une majorité forte peut corriger une lecture isolée erronée.
-   // Les égalités et désaccords serrés restent à vérifier.
-   const strong=v=>{const r=rank(v),n=v.filter(x=>x===r[0]).length,m=v.filter(x=>x===r[1]).length;return agreed(v)||n>=3&&n-m>=2;};
-   const begin=best(votesA),end=best(votesB);
-   let x=endpointsFromUpper(first,second,hasSecond,{begin,end});
-   if(hasSecond&&Number.isFinite(end)&&[first,lines.length===2?lines[0]:""].some(t=>pairs(t).some(r=>r[1]>=end))){
-     x.status="unknown";x.note="La fin de journée est incohérente avec la première ligne. Vérifie la dernière heure.";
-   }else if(!strong(votesA)||!strong(votesB)){
-     x.status="unknown";x.note="Horaires à confirmer : "+(rank(votesA).map(clock).join(" / ")||"début illisible")+" → "+(rank(votesB).map(clock).join(" / ")||"fin illisible")+". Seules les lignes du haut sont utilisées.";
-   }else if(x.status==="work")x.note="Lectures concordantes ou majorité renforcée après zoom. Vérifier les heures sur le document.";
-   return {x,raw:"Cadrage : "+(cell.frameDetected?"bordures détectées":"modèle de secours")+"\nBloc supérieur : "+complete+"\nCadre supérieur 1 : "+first+"\nCadre supérieur 2 : "+second+"\n"+details.join("\n")};
- }
- // Certaines cases de férié sont situées plus bas. Lire les mots de situation
- // uniquement; aucun horaire de cette lecture n’est transmis au calcul.
+ return {x,raw:(framed?"Cadres repérés":"Cadrage de secours")+"\nBloc supérieur · "+complete+"\n"+details.join("\n")};
+}
+async function readAbsence(cell){
+ const result=(status,note,raw=note)=>({x:{status,ranges:[],lineCount:0,lunch:"none",note},raw});
+ if(cell.colors.blue>.07)return result("rest","Repos");
+ if(cell.colors.yellow>.025)return result("holiday","Récupération présumée");
+ // Seuls les libellés de situation du bas peuvent intervenir, jamais leurs heures.
  const text=await recognize(cell.thumb,"6");
  const cleanLabel=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z01]/g,"");
  const absence=t=>/\bFER\s*\(\s*\d/i.test(t)||/FER[I1L]?E|ERIE|FERME|ABSEN|CONGE|RCD/.test(cleanLabel(t));
- let x={status:"unknown",ranges:[],note:"Case remplie : horaires de travail à préciser."};
- if(!cell.hasInk.some(Boolean)&&!lines.length){
-   const label=absence(text)||/REPOS/.test(cleanLabel(text))?"":await recognize(cell.situation,"7");
-   x=absence(text)||absence(label)?{status:"holiday",ranges:[],note:"Absence sans service"}:{status:"rest",ranges:[],note:"Aucune plage de travail"};
+ let absent=absence(text);
+ if(!absent&&!/REPOS/.test(cleanLabel(text))){
+   // Sur un scan réduit, le libellé « FÉRIÉ » est parfois lu comme un trait.
+   // Le mode mot isolé est réservé aux cases sans aucune plage de travail.
+   absent=absence(await recognize(cell.situation,"7"))||absence(await recognize(cell.situation,"8"));
  }
- return {x,raw:"Situation : "+text.replace(/\d/g,"•")};
-
+ const raw="Situation · "+text.replace(/\d/g,"•");
+ return absent?result("holiday","Absence sans service",raw):result("rest","Aucune plage de travail",raw);
 }
 async function processPage(base,label,pdfPage=null,content=null){
  const o=await orient(base),c=o.c,g=o.g;noteWeek(dateFromText(o.header));let words=null;if(pdfPage&&content?.items?.length){const vp=pdfPage.getViewport({scale:c.width/pdfPage.getViewport({scale:1,rotation:(pdfPage.rotate+o.a)%360}).width,rotation:(pdfPage.rotate+o.a)%360});words=pdfWords(content,vp);}
  const diag={label,rotation:o.a,header:o.header,thumb:pageThumb(c),message:""};diagnostics.push(diag);
- if($("format").value==="daily"){const text=await recognize(c,"6");diag.header=text;for(const line of text.split(/\r?\n/)){const rs=uniqueRanges(pairs(line));if(!validRanges(rs))continue;const idx=line.search(/\d{1,2}\s*[:.hH]|\b\d{3,4}\b/);const name=(idx>0?line.slice(0,idx):"").trim();if(!/[a-zà-ÿ]{2}/i.test(name)||/planning|horaire|semaine|total/i.test(name))continue;const cells=Array.from({length:7},blank);cells[currentDay]={status:"work",ranges:rs,lunch:guessLunch(rs),raw:line,note:"Vérifier la ligne."};candidates.push({name,source:label,cells,selected:true});}return;}
+ if($("format").value==="daily"){const text=await recognize(c,"6");diag.header=text;for(const line of text.split(/\r?\n/)){const rs=uniqueRanges(pairs(line));if(!validRanges(rs))continue;const idx=line.search(/\d{1,2}\s*[:.hH]|\b\d{3,4}\b/);const name=(idx>0?line.slice(0,idx):"").trim();if(!/[a-zà-ÿ]{2}/i.test(name)||/planning|horaire|semaine|total/i.test(name))continue;const cells=Array.from({length:7},blank);cells[currentDay]={status:"work",ranges:rs,lineCount:rs.length,lunch:lunchFromLines(rs.length),raw:line,note:"Vérifier la ligne."};candidates.push({name,source:label,cells,selected:true});}return;}
  if(!g){diag.message="Grille non identifiée. Vérifie l'orientation ou utilise la saisie manuelle. Aucune association de jours inventée.";return;}
  const dayHeader=crop(c,g,g.cols[0],g.cols[7],g.header[1],g.header[2],false);
  const headerOCR=await recognize(dayHeader.thumb,"7");
@@ -508,7 +612,7 @@ async function processPage(base,label,pdfPage=null,content=null){
    status("ocrStatus",label+" · collaborateur "+(i+1)+"/"+(g.rows.length-1)+" · "+DAYS[d]);$("progress").value=0;
    const cell=crop(c,g,g.cols[d],g.cols[d+1],y1,y2);
    const {x,raw}=await readUpperCell(cell);
-   cells.push({...x,lunch:x.needsCheck&&cell.hasInk.every(Boolean)?"required":guessLunch(x.ranges),raw,thumb:cell.thumb});
+   cells.push({...x,raw,thumb:cell.thumb});
   }
   candidates.push({name,source:label,cells,selected:true,nameThumb:nm.thumb});
  }
@@ -519,7 +623,7 @@ async function analyzeFiles(){
  busy=true;stop=false;candidates=[];diagnostics=[];inferredWeek="";mixedWeek=false;$("review").hidden=true;$("diagnostic").hidden=true;$("analyze").disabled=true;$("cancel").hidden=false;$("cancel").disabled=false;$("progress").hidden=false;
  try{for(let f of files){if(stop)break;status("ocrStatus","Ouverture : "+f.name);if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){if(!window.pdfjsLib)throw Error("PDF.js non chargé.");pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;try{for(let n=1;n<=pdf.numPages;n++){if(stop)break;let page=await pdf.getPage(n);const init=page.getViewport({scale:1}),v=page.getViewport({scale:Math.min(4,3400/Math.max(init.width,init.height))}),c=canvas(v.width,v.height);await page.render({canvasContext:c.getContext("2d"),viewport:v}).promise;const content=await page.getTextContent();await processPage(c,f.name+" · page "+n,page,content);page.cleanup();c.width=c.height=1;}}finally{await pdf.destroy();}}else await processPage(await imageFromFile(f),f.name);}
  status("ocrStatus",candidates.length+" ligne(s) détectée(s). Vérifie les noms, jours et plages avant import."+(mixedWeek?" Plusieurs semaines détectées : import bloqué.":""),candidates.length&&!mixedWeek?"success":"warning");
- }catch(e){status("ocrStatus",(e.message||"Erreur OCR")+". Les résultats déjà obtenus sont conservés.","warning");}finally{if(worker){try{await worker.terminate();}catch(e){}worker=null;}busy=false;$("analyze").disabled=false;$("cancel").disabled=true;$("cancel").hidden=true;$("progress").hidden=true;renderReview();}
+ }catch(e){status("ocrStatus",(e.message||"Erreur OCR")+". Les résultats déjà obtenus sont conservés.","warning");}finally{await releaseWorkers();busy=false;$("analyze").disabled=false;$("cancel").disabled=true;$("cancel").hidden=true;$("progress").hidden=true;renderReview();}
 }
 $("analyze").onclick=analyzeFiles;$("cancel").onclick=()=>{stop=true;$("cancel").disabled=true;};
 function options(st){return Object.entries(statusLabel).map(([v,n])=>'<option value="'+v+'" '+(v===st?"selected":"")+'>'+n+'</option>').join("");}
