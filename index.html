@@ -13,10 +13,26 @@
 @media(max-width:600px){.head-inner{display:block;padding:11px 14px 6px}.brand{justify-content:space-between}.brand-mark{display:none}.nav{margin-top:9px;gap:3px}.nav button{flex:1;padding:8px 9px;min-height:38px}main{padding:14px 12px 30px}section.panel,#planning{padding:15px}h2{font-size:22px}.import-card{margin:10px 0 0}.week-head{align-items:flex-start}.week-head h2{font-size:18px}.date-field{display:block}.date-field label{font-size:11px}.date-field input{width:132px;font-size:13px}.days{gap:4px;margin:12px 0 8px}.days button{font-size:11px;padding:8px 0;min-height:44px}.days small{font-size:10px}.days .day-dot{margin-left:1px}.week-info{font-size:12px}.plan-toolbar{gap:6px}.plan-toolbar button{padding:9px;font-size:12px}.plan-toolbar #validate{margin-left:0}.plan-toolbar details{margin-left:auto}.stat{padding:8px;display:block;text-align:center}.stat span{display:block;font-size:11px}.stat strong{font-size:16px}.schedule-table th:first-child{width:34%}.schedule-table th,.schedule-table td{padding:9px 4px;font-size:12px}.schedule-table th{font-size:10px}.schedule-table .timeval{font-size:12px;white-space:normal;line-height:1.25}.timeval .dash{display:none}.timeval .end{display:block;color:var(--muted);font-size:11px}.schedule-table td small{font-size:10px}.editor-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.editor-row>strong{grid-column:1/-1}.staff-row{align-items:flex-start}.staff-row .staff-actions{flex-direction:column}.staff-row .staff-actions button{min-height:38px}.cellgrid{grid-template-columns:1fr}.grid{gap:8px}.review-bar{flex-direction:row}.review-bar button{padding:8px 10px}.file-box{padding:16px}.section-title{align-items:flex-start}}
 @media(max-width:350px){.grid{grid-template-columns:1fr}.plan-toolbar #validate{flex:1}.week-head h2{font-size:17px}.schedule-table th,.schedule-table td{font-size:11px;padding:8px 2px}}
 @media print{body{background:white}.app-header{position:static}.brand-mark,.nav,.version,#imports,#team,#controls,.editor,.foot,button,.subtle-details{display:none!important}main{padding:0}section.panel{border:none;padding:0}.days{display:none}.schedule-table .timeval{white-space:nowrap}.timeval .end{display:inline}.timeval .dash{display:inline}.person,tr{break-inside:avoid}}
+ 
+.meals{table-layout:fixed;font-variant-numeric:tabular-nums;border:1px solid #ccd9d4}
+.meals caption{text-align:left;font-size:17px;font-weight:700;padding:6px 0 12px}
+.meals th,.meals td{padding:10px 5px;text-align:center;border:1px solid #d6e1dc;vertical-align:middle}
+.meals thead th{background:#f1f6f3;text-transform:none;font-size:15px;letter-spacing:0;color:var(--ink)}
+.meals th:first-child{text-align:left;width:43%;padding-left:12px;overflow-wrap:anywhere}
+.meals tbody th{font-weight:650;font-size:14px;color:var(--ink);text-transform:none;letter-spacing:0}
+.meals small{display:block;font-weight:450;font-size:12px}
+.meals tbody tr:nth-child(even){background:#fafcfb}
+.meals .chosen{background:#dff2e9;color:#125948;font:700 26px/1 system-ui}
+.meals .arrive{color:#425d58;font-size:13px;font-weight:600;background:#f1f4f3}
+.meals .missing{color:#874400;background:#fff3dc;font-size:13px}
+.meals tfoot th,.meals tfoot td{font-weight:700;font-size:14px;text-transform:none;background:#f1f6f3;color:var(--ink)}
+.mealkey{margin-top:9px;font-size:12px;color:var(--muted)}
+@media(max-width:600px){.meals th:first-child{width:44%;padding-left:6px}.meals th,.meals td{padding:8px 2px}.meals tbody th,.meals thead th,.meals tfoot th{font-size:13px}.meals small{font-size:11px}.meals .arrive{font-size:12px}.meals .chosen{font-size:23px}}
+@media print{.meals{break-inside:avoid}.meals th,.meals td{border:1px solid #777;color:black!important;padding:5px}.meals .chosen{font-size:20px}.meals small{color:#333}.meals tbody th small{display:inline;margin-left:10px}.app-header{position:static}.mealkey{color:black}.schedule-extra:not([open]){display:none}.schedule-extra[open] summary{display:none}.schedule-extra[open]{break-before:page}#planStatus{padding:4px;margin:4px 0}}
 </style>
 </head>
 <body>
-<header class="app-header"><div class="head-inner"><div class="brand"><div class="brand-mark" aria-hidden="true"></div><h1>ShiftPilot <span style="color:var(--accent)">AI</span></h1><span class="version">4.1</span></div><nav class="nav" aria-label="Navigation principale" role="tablist"><button role="tab" data-view="imports" aria-controls="imports" aria-selected="true">Importer</button><button role="tab" data-view="planning" aria-controls="planning" aria-selected="false">Planning</button><button role="tab" data-view="team" aria-controls="team" aria-selected="false">Équipe</button></nav></div></header>
+<header class="app-header"><div class="head-inner"><div class="brand"><div class="brand-mark" aria-hidden="true"></div><h1>ShiftPilot <span style="color:var(--accent)">AI</span></h1><span class="version">4.2</span></div><nav class="nav" aria-label="Navigation principale" role="tablist"><button role="tab" data-view="imports" aria-controls="imports" aria-selected="true">Importer</button><button role="tab" data-view="planning" aria-controls="planning" aria-selected="false">Planning</button><button role="tab" data-view="team" aria-controls="team" aria-selected="false">Équipe</button></nav></div></header>
 <main>
 <section id="imports" role="tabpanel">
 <div id="importCard" class="panel import-card" style="background:white;border:1px solid var(--line);border-radius:16px;padding:22px">
@@ -603,6 +619,26 @@ function priorityNotes(entries){
 }
 function worked(p){return Math.max(0,p.ranges.reduce((n,r)=>n+r[1]-r[0],0)-(p.meal&&!p.existing?60:0)-(p.br?20:0));}
 function displayRange(r){return r?'<span class="interval"><span>'+clock(r[0])+'</span><span class="dash">–</span><span class="end">'+clock(r[1])+'</span></span>':"—";}
+function mealGrid(entries){
+ const date=$("weekDate").value;
+ let title=DAYS[currentDay];
+ if(date){const d=new Date(date+"T12:00:00");d.setDate(d.getDate()+currentDay);title+=" "+d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});}
+ if(!entries.length)return '<h3>'+esc(title)+'</h3><p class="muted">Aucun service confirmé.</p>';
+ const head=MEAL_SLOTS.map(t=>'<th scope="col">'+t/60+' h<small>à '+(t/60+1)+' h</small></th>').join("");
+ let arrows=false;
+ const body=entries.map(e=>{
+   const start=e.ranges[0][0];
+   let cells;
+   if(e.lunch==="none"){
+     if(start>=720&&start<=840){arrows=true;cells='<td class="arrive" colspan="3">→ Arrivée à '+clock(start)+'</td>';}
+     else cells='<td class="muted" colspan="3">Sans déjeuner</td>';
+   }else if(!e.meal||!MEAL_SLOTS.includes(e.meal[0]))cells='<td colspan="3" class="missing">À planifier</td>';
+   else cells=MEAL_SLOTS.map(t=>e.meal[0]===t?'<td class="chosen" aria-label="Déjeuner de '+clock(t)+' à '+clock(t+60)+'">×</td>':'<td></td>').join("");
+   return '<tr><th scope="row">'+esc(e.name)+'<small>'+esc(rangeText(e.ranges).replaceAll("-"," – "))+'</small></th>'+cells+'</tr>';
+ }).join("");
+ const totals=MEAL_SLOTS.map(t=>'<td>'+entries.filter(e=>e.meal?.[0]===t).length+'</td>').join("");
+ return '<table class="meals"><caption>'+esc(title)+' · Déjeuners</caption><thead><tr><th scope="col">Équipe</th>'+head+'</tr></thead><tbody>'+body+'</tbody><tfoot><tr><th scope="row">Total repas</th>'+totals+'</tr></tfoot></table><p class="mealkey">× Déjeuner de 1 h'+(arrows?' &nbsp; → Prise de poste sans déjeuner':'')+'</p>';
+}
 function renderPlan(){
  let p=plans[currentDay],exists=plans.some(Boolean);$("export").disabled=!exists;$("print").disabled=!p;$("validate").disabled=!p;$("controls").hidden=!team.length;
  $("generate").textContent=p?"Recalculer":"Générer le jour";renderDays();
@@ -611,10 +647,11 @@ function renderPlan(){
  status("planStatus",p.approved?"Planning validé.":issues.length?"À compléter :\n"+issues.join("\n"):"Proposition prête à valider.",p.approved?"success":issues.length?"warning":"");$("validate").disabled=!!issues.length||p.approved;renderDays();
  const roles=team.filter(x=>dayRecord(x,currentDay).status!=="work").map(p=>'<tr><td><strong>'+esc(p.name)+'</strong></td><td colspan="3" class="muted">'+esc(statusLabel[dayRecord(p,currentDay).status])+'</td></tr>').join("");
  const editOpen=!!document.querySelector("#pauseEditor[open]");
- const notes=priorityNotes(p.entries),overview='<div class="stat-row" aria-label="Répartition des déjeuners">'+MEAL_SLOTS.map(t=>'<div class="stat"><span>'+clock(t)+' – '+clock(t+60)+'</span><strong>'+p.entries.filter(e=>e.meal?.[0]===t).length+'</strong></div>').join("")+'</div>';
+ const notes=priorityNotes(p.entries),overview=mealGrid(p.entries);
+ const extraOpen=!!document.querySelector("#scheduleExtra[open]");
  const rows=p.entries.map(e=>'<tr><td><strong>'+esc(e.name)+'</strong><small>'+esc(groupLabel[e.group])+' · '+duration(worked(e))+'</small></td><td class="timeval">'+e.ranges.map(displayRange).join("")+'</td><td class="timeval mealval">'+(e.lunch==="none"?"—":displayRange(e.meal))+'</td><td class="timeval breakval">'+displayRange(e.br)+'</td></tr>').join("");
  const edits=p.entries.map((e,i)=>'<div class="editor-row"><strong>'+esc(e.name)+'</strong><div><label>Déjeuner</label>'+(e.lunch==="none"?"—":'<select aria-label="Déjeuner '+esc(e.name)+'" data-meal="'+i+'"><option value="">Non planifié</option>'+MEAL_SLOTS.map(t=>'<option value="'+clock(t)+'" '+(e.meal?.[0]===t?"selected":"")+'>'+clock(t)+'–'+clock(t+60)+'</option>').join("")+'</select>')+'</div><div><label>Break (début)</label><input aria-label="Break '+esc(e.name)+'" type="time" data-break="'+i+'" value="'+clock(e.br?.[0])+'"></div></div>').join("");
- $("results").innerHTML=overview+'<div class="tablewrap"><table class="schedule-table"><thead><tr><th>Collaborateur</th><th>Travail</th><th>Déjeuner</th><th>Break</th></tr></thead><tbody>'+rows+roles+'</tbody></table></div>'+(edits?'<details id="pauseEditor" class="editor" '+(editOpen?"open":"")+'><summary>Modifier les pauses</summary>'+edits+'</details>':"")+'<details class="subtle-details"><summary>Répartition par équipe'+(notes.length?" · "+notes.length+" exception(s)":"")+'</summary>'+mealSummary(p.entries)+(notes.length?'<ul class="note-list">'+notes.map(n=>'<li>'+esc(n)+'</li>').join("")+'</ul>':"")+'</details>';
+ $("results").innerHTML=overview+'<details id="scheduleExtra" class="editor schedule-extra" '+(extraOpen?"open":"")+'><summary>Breaks et horaires détaillés</summary><div class="tablewrap"><table class="schedule-table"><thead><tr><th>Collaborateur</th><th>Travail</th><th>Déjeuner</th><th>Break</th></tr></thead><tbody>'+rows+roles+'</tbody></table></div></details>'+(edits?'<details id="pauseEditor" class="editor" '+(editOpen?"open":"")+'><summary>Modifier les pauses</summary>'+edits+'</details>':"")+'<details class="subtle-details"><summary>Répartition par équipe'+(notes.length?" · "+notes.length+" exception(s)":"")+'</summary>'+mealSummary(p.entries)+(notes.length?'<ul class="note-list">'+notes.map(n=>'<li>'+esc(n)+'</li>').join("")+'</ul>':"")+'</details>';
 }
 $("results").onclick=e=>{if(e.target.closest("[data-go-import]"))showView("imports");};
 $("results").onchange=e=>{let p=plans[currentDay],x=e.target;if(!p)return;let t=time(x.value);if(x.dataset.break!==undefined){p.entries[+x.dataset.break].br=Number.isFinite(t)?[t,t+20]:null;}else if(x.dataset.meal!==undefined){let a=p.entries[+x.dataset.meal];a.meal=Number.isFinite(t)?[t,t+60]:null;a.existing=!!a.meal&&a.ranges.some((r,i)=>i<a.ranges.length-1&&r[1]<=t&&a.ranges[i+1][0]>=t+60);}else return;p.approved=false;renderPlan();};
